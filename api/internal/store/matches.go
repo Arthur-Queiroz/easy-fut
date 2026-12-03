@@ -18,7 +18,8 @@ const matchColumns = `
 	(select count(*) from match_media md where md.match_id = m.id and md.status = 'visible'),
 	m.guest_sale_open, m.guest_slots, m.guest_price_cents, m.guest_total_cents,
 	(select count(*) from guest_bookings g where g.match_id = m.id and g.status = 'confirmed'),
-	(select count(*) from guest_bookings g where g.match_id = m.id and g.status in ('reserved', 'pending_payment'))`
+	(select count(*) from guest_bookings g where g.match_id = m.id and g.status in ('reserved', 'pending_payment')),
+	m.scoring_enabled, m.stats_confirmed_at`
 
 func scanMatch(row pgx.Row) (Match, error) {
 	var m Match
@@ -27,7 +28,8 @@ func scanMatch(row pgx.Row) (Match, error) {
 		&m.VotingClosesAt, &m.FinishedAt, &m.CreatedAt,
 		&m.GoingCount, &m.NotGoingCount, &m.NoResponseCount, &m.MediaCount,
 		&m.GuestSaleOpen, &m.GuestSlots, &m.GuestPriceCents, &m.GuestTotalCents,
-		&m.GuestConfirmedCount, &m.GuestPendingCount)
+		&m.GuestConfirmedCount, &m.GuestPendingCount,
+		&m.ScoringEnabled, &m.StatsConfirmedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, ErrNotFound
 	}

@@ -171,6 +171,7 @@ type guestVoteView struct {
 	Participants []map[string]string `json:"participants"`
 	MyVotes      map[string][]string `json:"my_votes"`
 	ClosesAt     *time.Time          `json:"voting_closes_at"`
+	VoterID      string              `json:"voter_id"`
 }
 
 func TestGuestVoteGet(t *testing.T) {
@@ -188,6 +189,9 @@ func TestGuestVoteGet(t *testing.T) {
 	}
 	if view.Match.ID != f.matchID || view.Match.Status != "voting" || view.ClosesAt == nil {
 		t.Errorf("partida = %+v, prazo %v", view.Match, view.ClosesAt)
+	}
+	if view.VoterID != f.guest.UserID {
+		t.Errorf("voter_id = %q, want o próprio avulso", view.VoterID)
 	}
 	if view.MyVotes == nil || len(view.MyVotes) != 0 {
 		t.Errorf("my_votes = %v, want {}", view.MyVotes)
@@ -270,7 +274,9 @@ func TestGuestVotePut(t *testing.T) {
 		status int
 		msg    string
 	}{
-		{"três votos na categoria", `{"votes":{"top_scorer":` + votes(f.player, f.admin, f.guest.UserID) + `}}`, http.StatusConflict, "você já usou seu(s) 2 voto(s) nesta categoria"},
+		{"dois votos no melhor gol", `{"votes":{"best_goal":` + votes(f.player, f.admin) + `}}`, http.StatusConflict, "você já usou seu(s) 2 voto(s) nesta categoria (melhor gol vale apenas 1 voto)"},
+		{"MVP em si mesmo", `{"votes":{"top_scorer":` + votes(f.guest.UserID) + `}}`, http.StatusBadRequest, "não vale votar em si mesmo nessa categoria"},
+		{"cédula completa sem melhores passes", `{"complete":true,"votes":{"top_scorer":` + votes(f.player) + `,"best_defender":` + votes(f.player) + `,"worst_player":` + votes(f.admin) + `}}`, http.StatusBadRequest, "escolha ao menos 1 jogador em cada categoria (falta Melhores passes)"},
 		{"perna de pau em si mesmo", `{"votes":{"worst_player":` + votes(f.guest.UserID) + `}}`, http.StatusBadRequest, "não vale votar em si mesmo nessa categoria"},
 		{"candidato que não foi", `{"votes":{"top_scorer":` + votes(f.absent) + `}}`, http.StatusForbidden, "somente quem participou da partida pode votar e receber votos"},
 		{"categoria inválida", `{"votes":{"goleiro":` + votes(f.player) + `}}`, http.StatusBadRequest, "categoria inválida"},

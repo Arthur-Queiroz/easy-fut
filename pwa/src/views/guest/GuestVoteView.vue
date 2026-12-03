@@ -10,18 +10,22 @@ import {
 } from '../../api/publicGuests'
 import type { VoteCategory } from '../../api/types'
 import { formatDateShort, formatTimestamp } from '../../lib/format'
+import { VOTE_CATEGORY_DEFS } from '../../lib/voteCategories'
 import {
+  ballotSubmission,
   changedVotes as diffVotes,
-  GUEST_VOTE_CATEGORIES,
+  isBallotComplete,
+  limitMessage,
   markedVotes,
-  MAX_VOTES_PER_CATEGORY,
+  missingCategories,
+  missingLabel,
   toggleCandidate,
   type VoteMap,
 } from '../../lib/voteDraft'
 import PublicShell from '../../components/layout/PublicShell.vue'
 import NavIcon from '../../components/layout/NavIcon.vue'
-import Avatar from '../../components/ui/Avatar.vue'
 import Card from '../../components/ui/Card.vue'
+import VoteBallot from '../../components/VoteBallot.vue'
 
 const route = useRoute()
 const token = String(route.params.token ?? '')
@@ -34,15 +38,21 @@ const submitting = ref(false)
 const savedToast = ref(false)
 let savedToastTimer: ReturnType<typeof setTimeout> | undefined
 
-// Rascunho local: toques alteram só a tela; "Enviar votos" manda as
-// categorias alteradas. Fica no localStorage para sobreviver a um recarregar.
+// Sem sessão, o avulso não chama /vote-categories: usa a lista estática com
+// os mesmos dados (src/lib/voteCategories.ts).
+const categories = VOTE_CATEGORY_DEFS
+
+// Rascunho local: toques alteram só a tela; "Enviar votos" manda a cédula
+// completa (todas as categorias + complete). Fica no localStorage para
+// sobreviver a um recarregar.
 const draft = ref<VoteMap>({})
 const draftKey = `fut-guest-vote-draft-${token}`
 
 function loadDraft() {
   try {
     const raw = localStorage.getItem(draftKey)
-    draft.value = raw ? JSON.parse(raw) : {}
+    const parsed: unknown = raw ? JSON.parse(raw) : {}
+    draft.value = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as VoteMap) : {}
   } catch {
     draft.value = {}
   }
@@ -57,10 +67,15 @@ function saveDraft() {
   }
 }
 
+// voter_id é opcional no contrato: se a API mandar, o avulso some das
+// categorias sem autovoto; senão, a API recusa (400) e a mensagem aparece.
+const voterId = computed(() => vote.value?.voter_id || undefined)
 const persisted = computed<VoteMap>(() => vote.value?.my_votes ?? {})
-const marks = computed(() => markedVotes(draft.value, persisted.value))
-const changed = computed(() => diffVotes(draft.value, persisted.value))
+const marks = computed(() => markedVotes(draft.value, persisted.value, categories, voterId.value))
+const changed = computed(() => diffVotes(draft.value, persisted.value, categories, voterId.value))
 const dirty = computed(() => Object.keys(changed.value).length > 0)
+const missing = computed(() => missingCategories(marks.value, categories))
+const complete = computed(() => isBallotComplete(marks.value, categories))
 const hasVotes = computed(() => Object.values(persisted.value).some((ids) => ids && ids.length > 0))
 
 async function load() {
@@ -88,9 +103,11 @@ onBeforeUnmount(() => {
 
 function toggle(category: VoteCategory, candidateId: string) {
   if (submitting.value) return
-  const next = toggleCandidate(marks.value[category], candidateId)
+  const cat = categories.find((c) => c.key === category)
+  if (!cat) return
+  const next = toggleCandidate(marks.value[category] ?? [], candidateId, cat.max_votes)
   if (!next) {
-    error.value = `Escolha no máximo ${MAX_VOTES_PER_CATEGORY} jogadores. Desmarque um para trocar.`
+    error.value = limitMessage(cat)
     return
   }
   draft.value = { ...draft.value, [category]: next }
@@ -100,6 +117,10 @@ function toggle(category: VoteCategory, candidateId: string) {
 
 async function submit() {
   if (submitting.value) return
+  if (!complete.value) {
+    error.value = `Falta votar em: ${missing.value.map((c) => c.label).join(', ')}.`
+    return
+  }
   if (!dirty.value) {
     if (hasVotes.value) showToast()
     return
@@ -107,7 +128,7 @@ async function submit() {
   submitting.value = true
   error.value = ''
   try {
-    await submitGuestVotes(token, changed.value)
+    await submitGuestVotes(token, ballotSubmission(marks.value, categories))
     draft.value = {}
     saveDraft()
     await load()
@@ -116,7 +137,7 @@ async function submit() {
     const status = httpStatus(e)
     if (status === 410) state.value = 'closed'
     else if (status === 404) state.value = 'invalid'
-    // 400 inclui votar em si mesmo como perna de pau: a API valida e explica.
+    // 400 inclui votar em si mesmo onde não vale: a API valida e explica.
     else error.value = publicErrorMessage(e)
   } finally {
     submitting.value = false
@@ -158,63 +179,40 @@ function showToast() {
         <NavIcon name="clock" :size="17" class="shrink-0 text-info" :stroke-width="1.9" />
         <span class="flex-1 text-[13px] font-medium text-info">
           Votação aberta<template v-if="vote.voting_closes_at"> até {{ formatTimestamp(vote.voting_closes_at) }}</template>
-          · até 2 votos por categoria
+          · vote em todas as categorias obrigatórias
         </span>
       </div>
 
-      <Card v-for="cat in GUEST_VOTE_CATEGORIES" :key="cat.key" class="p-4" :data-test="`cat-${cat.key}`">
-        <div class="mb-[11px] flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-[7px] text-[13px] font-bold">
-            <span
-              class="inline-flex h-7 w-7 items-center justify-center rounded-[9px] text-[15px]"
-              :class="cat.warnColor ? 'bg-warnBg' : 'bg-brandSoft text-brand'"
-            ><template v-if="cat.warnColor">🥴</template><NavIcon v-else :name="cat.icon" :size="15" /></span>
-            {{ cat.label }}
-          </span>
-          <span class="text-[11.5px] font-medium text-ink3">
-            {{ marks[cat.key].length }}/2 votos<template v-if="cat.key === 'worst_player'"> · sem voto em si mesmo</template>
-          </span>
-        </div>
-        <div class="flex flex-col gap-2">
-          <button
-            v-for="player in vote.participants"
-            :key="player.user_id"
-            type="button"
-            :aria-pressed="marks[cat.key].includes(player.user_id)"
-            class="flex items-center gap-2.5 rounded-xl px-3 py-[9px] text-left"
-            :class="marks[cat.key].includes(player.user_id) ? 'border-2 ' + (cat.warnColor ? 'border-warn bg-warnBg' : 'border-brand bg-brandSoft') : 'border border-border'"
-            @click="toggle(cat.key, player.user_id)"
-          >
-            <Avatar :name="player.name" :color="player.avatar_color" size="sm" />
-            <span class="flex-1 text-sm" :class="marks[cat.key].includes(player.user_id) ? 'font-semibold' : 'font-medium'">
-              {{ player.name }}
-            </span>
-            <span
-              v-if="marks[cat.key].includes(player.user_id)"
-              class="flex h-5 w-5 items-center justify-center rounded-full"
-              :class="cat.warnColor ? 'bg-warn' : 'bg-brand'"
-            >
-              <NavIcon name="check" :size="11" :stroke-width="3" class="text-white" />
-            </span>
-            <span v-else class="h-5 w-5 rounded-full border-2 border-border" />
-          </button>
-        </div>
+      <Card class="p-4">
+        <VoteBallot
+          :categories="categories"
+          :participants="vote.participants"
+          :marks="marks"
+          :voter-id="voterId"
+          :disabled="submitting"
+          @toggle="toggle"
+        />
       </Card>
 
       <div class="sticky bottom-[max(env(safe-area-inset-bottom),1rem)] z-10 flex flex-col gap-2">
         <p v-if="error" role="alert" class="rounded-xl bg-dangerBg px-4 py-3 text-[13px] font-medium text-danger">{{ error }}</p>
         <button
           type="button"
-          :disabled="submitting"
-          class="flex h-[50px] items-center justify-center gap-2 rounded-[13px] text-[15px] font-bold shadow-lg transition"
-          :class="dirty ? 'bg-brand text-brandInk' : 'border border-border bg-surface text-ink3'"
+          :disabled="submitting || !complete"
+          data-test="submit-votes"
+          class="flex h-[50px] items-center justify-center gap-2 rounded-[13px] text-[15px] font-bold shadow-lg transition disabled:cursor-not-allowed"
+          :class="complete && dirty ? 'bg-brand text-brandInk' : 'border border-border bg-surface text-ink3'"
           @click="submit"
         >
           <template v-if="submitting">Enviando…</template>
+          <template v-else-if="!complete">{{ missingLabel(missing.length) }}</template>
           <template v-else-if="dirty">Enviar votos</template>
           <template v-else-if="hasVotes">Votos registrados ✓</template>
-          <template v-else>Marque seus votos acima</template>
+          <template v-else>Enviar votos</template>
         </button>
+        <p v-if="!complete" class="text-center text-[12px] font-medium text-ink3">
+          Falta: {{ missing.map((c) => c.label).join(', ') }}
+        </p>
         <p v-if="savedToast" class="text-center text-[12.5px] font-semibold text-brand">Votos registrados ✓</p>
       </div>
     </template>

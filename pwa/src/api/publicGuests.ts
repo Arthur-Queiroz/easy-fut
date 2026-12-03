@@ -81,9 +81,18 @@ export interface GuestVote {
   participants: GuestVoteParticipant[]
   my_votes: Partial<Record<VoteCategory, string[]>> | null
   voting_closes_at?: string
+  // Fora do contrato atual (spec §7): se a API passar a mandar o user_id do
+  // avulso, a página esconde ele das categorias sem autovoto.
+  voter_id?: string
 }
 
 export type GuestVotes = Partial<Record<VoteCategory, string[]>>
+
+/** Corpo do PUT: cédula com todas as categorias e `complete: true`. */
+export interface GuestVoteSubmission {
+  votes: GuestVotes
+  complete?: true
+}
 
 export async function listGuestMatches(): Promise<GuestMatch[]> {
   const { data } = await api.get<GuestMatch[] | null>('/public/guest-matches')
@@ -107,8 +116,8 @@ export async function getGuestVote(token: string): Promise<GuestVote> {
   return data
 }
 
-export async function submitGuestVotes(token: string, votes: GuestVotes): Promise<void> {
-  await api.put(`/public/guest-vote/${encodeURIComponent(token)}/votes`, { votes })
+export async function submitGuestVotes(token: string, submission: GuestVoteSubmission): Promise<void> {
+  await api.put(`/public/guest-vote/${encodeURIComponent(token)}/votes`, submission)
 }
 
 /** Status HTTP de um erro do Axios (ou undefined se não houve resposta). */

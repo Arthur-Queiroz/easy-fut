@@ -74,6 +74,9 @@ func (r *Runner) closeExpiredVoting() {
 		return
 	}
 	for _, id := range ids {
+		if err := r.store.RecomputeScores(ctx, id); err != nil {
+			log.Printf("job fechar votação: notas da partida %s: %v", id, err)
+		}
 		results, err := r.store.VoteResults(ctx, id)
 		if err != nil {
 			continue

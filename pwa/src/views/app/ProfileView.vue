@@ -5,7 +5,8 @@ import { api, errorMessage } from '../../api/client'
 import type { Charge, User } from '../../api/types'
 import { useAuthStore } from '../../stores/auth'
 import { useThemeStore } from '../../stores/theme'
-import { formatDMY, formatMonth, parseISODate } from '../../lib/format'
+import { formatDMY, formatMonth, formatScore, parseISODate } from '../../lib/format'
+import { scoreChipClass } from '../../lib/score'
 import MobileShell from '../../components/layout/MobileShell.vue'
 import NavIcon from '../../components/layout/NavIcon.vue'
 import Avatar from '../../components/ui/Avatar.vue'
@@ -14,6 +15,7 @@ import Card from '../../components/ui/Card.vue'
 import Modal from '../../components/ui/Modal.vue'
 import SectionLabel from '../../components/ui/SectionLabel.vue'
 import PushSettings from '../../components/pwa/PushSettings.vue'
+import PlayerStatsSummary from '../../components/PlayerStatsSummary.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -73,6 +75,8 @@ onMounted(async () => {
   const { data } = await api.get<Charge[]>('/charges/me')
   charges.value = data ?? []
 })
+
+const recentScores = computed(() => auth.stats?.recent_scores ?? [])
 
 const memberSince = computed(() => {
   if (!auth.user) return ''
@@ -179,21 +183,34 @@ async function logout() {
         <p v-if="avatarError" role="alert" class="w-full font-medium text-danger">{{ avatarError }}</p>
       </div>
 
-      <!-- Estatísticas -->
-      <div class="grid grid-cols-3 gap-2.5">
-        <Card class="px-2 py-3.5 text-center">
-          <div class="font-condensed text-[32px] font-bold leading-none">{{ auth.stats?.matches_played ?? 0 }}</div>
-          <div class="mt-1 text-[11px] font-medium tracking-[.04em] text-ink3">PARTIDAS</div>
-        </Card>
-        <Card class="px-2 py-3.5 text-center">
-          <div class="font-condensed text-[32px] font-bold leading-none text-brand">{{ auth.stats?.top_scorer_count ?? 0 }}</div>
-          <div class="mt-1 text-[11px] font-medium tracking-[.04em] text-ink3">ARTILHEIRO</div>
-        </Card>
-        <Card class="px-2 py-3.5 text-center">
-          <div class="font-condensed text-[32px] font-bold leading-none text-warn">{{ auth.stats?.worst_count ?? 0 }}</div>
-          <div class="mt-1 text-[11px] font-medium tracking-[.04em] text-ink3">PERNA DE PAU</div>
-        </Card>
-      </div>
+      <!-- Estatísticas e notas -->
+      <Card class="p-4">
+        <div class="mb-3 flex items-center justify-between">
+          <SectionLabel>Suas estatísticas</SectionLabel>
+          <router-link to="/ranking" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="profile-ranking-link">
+            <NavIcon name="trophy" :size="14" />
+            Ver ranking
+          </router-link>
+        </div>
+        <PlayerStatsSummary :stats="auth.stats" />
+        <div class="mt-4 border-t border-border pt-3" data-test="recent-scores">
+          <div class="text-[12px] font-semibold text-ink2">Últimas notas</div>
+          <div v-if="recentScores.length" class="mt-2 flex flex-wrap gap-2">
+            <router-link
+              v-for="item in recentScores"
+              :key="item.match_id"
+              :to="{ name: 'match-detail', params: { matchId: item.match_id } }"
+              class="inline-flex items-center gap-1.5 rounded-[9px] px-2.5 py-1 text-[12.5px] font-semibold hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+              :class="scoreChipClass(item.score)"
+              :aria-label="`Nota ${formatScore(item.score)} na partida de ${formatDMY(item.match_date)}`"
+            >
+              <span class="font-normal opacity-75">{{ formatDMY(item.match_date).slice(0, 5) }}</span>
+              <span class="font-condensed text-[15px] font-bold">{{ formatScore(item.score) }}</span>
+            </router-link>
+          </div>
+          <p v-else class="mt-1.5 text-[12.5px] text-ink3">Ainda sem notas. Elas aparecem quando a votação de uma partida encerra.</p>
+        </div>
+      </Card>
 
       <div class="grid gap-3.5 lg:grid-cols-2">
         <!-- Contato -->

@@ -8,7 +8,9 @@ src/
   api/client.ts         instância Axios (baseURL /api) + errorMessage()
   api/types.ts          tipos espelhando o JSON da API Go
   api/publicGuests.ts   endpoints públicos do avulso (tipos, chamadas, token da inscrição)
+  api/voteCategories.ts useVoteCategories(): GET /vote-categories com cache em memória
   components/
+    MatchDetailContent  detalhe da partida (cédula VoteBallot, MatchScores, MatchGoals/GoalEditor, mídia)
     ui/                 Card, Badge, Avatar, BaseButton, Modal, EmptyState, SearchSelect…
     layout/             MobileShell (app), AdminLayout, PublicShell (avulso), BottomNav, PlayerSidebar, NavIcon
     pwa/                InstallPrompt, PushSettings
@@ -16,7 +18,7 @@ src/
   views/
     auth/               convite, cadastro, login, recuperação de senha
     guest/              avulso, sem login: partidas e inscrição, acompanhamento do Pix, voto por link
-    app/                início, partida, times, pagamentos, histórico, perfil, bloqueado
+    app/                início, partida, times, pagamentos, histórico, ranking, perfil, bloqueado
     admin/              painel, partidas, usuários, mensalidades, convites, avisos, configurações
   lib/
     format.ts           datas e valores no padrão brasileiro
@@ -24,7 +26,9 @@ src/
     push.ts             inscrição Web Push
     search.ts           normalização de busca (sem acento) e tipo das opções de SearchSelect
     votes.ts            cálculos do dashboard de votos (barras, filtros, participação)
-    voteDraft.ts        rascunho de votos da página do avulso (diff das categorias alteradas)
+    voteCategories.ts   lista estática das 5 categorias (igual a /vote-categories), rótulos e estilos
+    voteDraft.ts        rascunho e cédula da votação (membro e avulso): limites, autovoto, cédula completa
+    score.ts            cor da nota e campos/validação de "Pesos da nota"
 public/push-sw.js       handler de push importado pelo service worker gerado
 design/design/          mockups e tokens originais (referência visual)
 ```

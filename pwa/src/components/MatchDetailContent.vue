@@ -2,17 +2,25 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, errorMessage } from '../api/client'
-import type { ConfirmationEntry, MatchDetail, ProfilePreviewPerson } from '../api/types'
+import type { ConfirmationEntry, MatchDetail, ProfilePreviewPerson, VoteCategory } from '../api/types'
+import { useVoteCategories } from '../api/voteCategories'
 import { useAuthStore } from '../stores/auth'
 import { formatDateShort, formatTimestamp } from '../lib/format'
 import { safeColor, safeUrl, validateMediaFile } from '../lib/security'
-import type { VoteCategory } from '../api/types'
+import { categoryStyle, VOTE_RESULT_LABELS } from '../lib/voteCategories'
+import {
+  ballotSubmission, changedVotes, isBallotComplete, leaveSubmission, limitMessage,
+  markedVotes, missingCategories, missingLabel, toggleCandidate, type VoteMap,
+} from '../lib/voteDraft'
 import NavIcon from './layout/NavIcon.vue'
 import Avatar from './ui/Avatar.vue'
 import Badge from './ui/Badge.vue'
 import Card from './ui/Card.vue'
 import SectionLabel from './ui/SectionLabel.vue'
+import MatchGoals from './MatchGoals.vue'
 import MatchMediaViewer from './MatchMediaViewer.vue'
+import MatchScores from './MatchScores.vue'
+import VoteBallot from './VoteBallot.vue'
 import MemberProfileModal from './MemberProfileModal.vue'
 
 const props = defineProps<{ matchId: string }>()
@@ -27,28 +35,19 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const viewerIndex = ref<number | null>(null)
 const profilePerson = ref<ProfilePreviewPerson | null>(null)
 
-// FUT-005: 3 categorias (best_goal permite só 1 voto — diferente das demais)
-const VOTE_CATEGORIES: { key: VoteCategory; label: string; icon: string; selfVote: boolean; warnColor: boolean; maxVotes: number }[] = [
-  { key: 'top_scorer', label: 'Vote no artilheiro', icon: 'trophy', selfVote: true, warnColor: false, maxVotes: 2 },
-  { key: 'worst_player', label: 'Vote no perna de pau', icon: '', selfVote: false, warnColor: true, maxVotes: 2 },
-  { key: 'best_goal', label: 'Vote no melhor gol', icon: 'ball', selfVote: true, warnColor: false, maxVotes: 1 },
-]
-const CATEGORY_KEYS = VOTE_CATEGORIES.map((c) => c.key)
+// Categorias da cédula: vêm de /vote-categories (lista estática até chegar).
+const categories = useVoteCategories()
+const resultCategories = computed(() => categories.value.filter((c) => c.key !== 'best_goal' || resultFor('best_goal')))
 
-// FUT-005: categorias mostradas como resultado da partida finalizada
-const RESULT_CATEGORIES: { key: VoteCategory; resultLabel: string; icon: string; warnColor: boolean }[] = [
-  { key: 'top_scorer', resultLabel: 'Artilheiro da partida', icon: 'trophy', warnColor: false },
-  { key: 'worst_player', resultLabel: 'Perna de pau da partida', icon: '', warnColor: true },
-  { key: 'best_goal', resultLabel: 'Melhor gol da partida', icon: 'ball', warnColor: false },
-]
-
-// FUT-003: rascunho de votos { top_scorer: [], worst_player: [], best_goal: [] }.
-// Toques alteram o rascunho localmente; "Enviar votos" manda à API o voto
-// completo das categorias alteradas, numa requisição só.
-const draft = ref<Record<string, string[]>>({})
+// Rascunho de votos { top_scorer: [...], best_defender: [...], ... }.
+// Toques alteram o rascunho localmente; "Enviar votos" manda a cédula
+// completa (todas as categorias + complete) numa requisição só.
+const draft = ref<VoteMap>({})
 const submitting = ref(false)
 const savedToast = ref(false)
 let savedToastTimer: ReturnType<typeof setTimeout> | undefined
+// Incrementado quando os gols mudam, para o card de notas recarregar.
+const scoresReloadKey = ref(0)
 
 function draftKey(): string {
   return `fut-vote-draft-${props.matchId}-${auth.user?.id ?? 'anon'}`
@@ -57,7 +56,8 @@ function draftKey(): string {
 function loadDraft() {
   try {
     const raw = localStorage.getItem(draftKey())
-    draft.value = raw ? JSON.parse(raw) : {}
+    const parsed: unknown = raw ? JSON.parse(raw) : {}
+    draft.value = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as VoteMap) : {}
   } catch {
     draft.value = {}
   }
@@ -70,44 +70,26 @@ function saveDraft() {
   } catch { /* storage cheio/indisponível: rascunho fica só na tela */ }
 }
 
+const voterId = computed(() => auth.user?.id)
 // votos efetivos (persistidos) por categoria
-const persisted = computed<Record<string, string[]>>(() => ({
-  top_scorer: detail.value?.my_votes.top_scorer ?? [],
-  worst_player: detail.value?.my_votes.worst_player ?? [],
-  best_goal: (detail.value?.my_votes as Record<string, string[]>).best_goal ?? [],
-}))
-
+const persisted = computed<VoteMap>(() => (detail.value?.my_votes ?? {}) as VoteMap)
 // o que o usuário vê marcado: rascunho se existe, senão o persistido
-const marks = computed<Record<string, string[]>>(() => ({ top_scorer: draft.value.top_scorer ?? persisted.value.top_scorer ?? [], worst_player: draft.value.worst_player ?? persisted.value.worst_player ?? [], best_goal: draft.value.best_goal ?? persisted.value.best_goal ?? [] }))
-
-// categorias em que o marcado difere do persistido → lista que deve valer
-const changedVotes = computed<Record<string, string[]>>(() => {
-  const votes: Record<string, string[]> = {}
-  for (const c of CATEGORY_KEYS) {
-    if ([...marks.value[c]].sort().join(',') !== [...persisted.value[c]].sort().join(',')) votes[c] = marks.value[c]
-  }
-  return votes
-})
-
-const draftIsDirty = computed(() => Object.keys(changedVotes.value).length > 0)
+const marks = computed(() => markedVotes(draft.value, persisted.value, categories.value, voterId.value))
+const changed = computed(() => changedVotes(draft.value, persisted.value, categories.value, voterId.value))
+const draftIsDirty = computed(() => Object.keys(changed.value).length > 0)
+const missing = computed(() => missingCategories(marks.value, categories.value))
+const ballotComplete = computed(() => isBallotComplete(marks.value, categories.value))
 
 function toggleMark(category: VoteCategory, candidateId: string) {
   if (!canVote.value) return
-  const cat = VOTE_CATEGORIES.find((c) => c.key === category)!
-  const cur = [...(draft.value[category] ?? persisted.value[category] ?? [])]
-  const idx = cur.indexOf(candidateId)
-  if (idx >= 0) cur.splice(idx, 1)
-  else {
-    if (cur.length >= cat.maxVotes) {
-      error.value =
-        cat.maxVotes === 1
-          ? 'Nesta categoria você escolhe apenas 1 jogador. Desmarque para trocar.'
-          : 'Escolha no máximo 2 jogadores. Desmarque um para trocar.'
-      return
-    }
-    cur.push(candidateId)
+  const cat = categories.value.find((c) => c.key === category)
+  if (!cat) return
+  const next = toggleCandidate(marks.value[category] ?? [], candidateId, cat.max_votes)
+  if (!next) {
+    error.value = limitMessage(cat)
+    return
   }
-  draft.value = { ...draft.value, [category]: cur }
+  draft.value = { ...draft.value, [category]: next }
   error.value = ''
   saveDraft()
 }
@@ -116,6 +98,10 @@ function toggleMark(category: VoteCategory, candidateId: string) {
 // votos usados não depende da ordem entre remover e adicionar.
 async function submitVotes() {
   if (submitting.value || !votingOpen.value) return
+  if (!ballotComplete.value) {
+    error.value = `Falta votar em: ${missing.value.map((c) => c.label).join(', ')}.`
+    return
+  }
   if (!draftIsDirty.value) {
     savedToast.value = true
     resetToastTimer()
@@ -124,7 +110,7 @@ async function submitVotes() {
   submitting.value = true
   error.value = ''
   try {
-    await api.put(`/matches/${props.matchId}/votes`, { votes: changedVotes.value })
+    await api.put(`/matches/${props.matchId}/votes`, ballotSubmission(marks.value, categories.value))
     draft.value = {}
     saveDraft()
     await load()
@@ -139,15 +125,18 @@ async function submitVotes() {
 
 // Auto-envio: sair da tela ou fechar o app com rascunho pendente envia o que
 // falta. fetch com keepalive termina mesmo com a página fechando (o Axios
-// não). Se falhar, o rascunho continua no localStorage e volta na reabertura.
+// não). Cédula incompleta vai só com as categorias alteradas e sem
+// `complete`. Se falhar, o rascunho continua no localStorage.
 function flushDraft() {
-  if (!draftIsDirty.value || submitting.value || !votingOpen.value) return
+  if (submitting.value || !votingOpen.value || !detail.value?.is_participant) return
+  const body = leaveSubmission(draft.value, persisted.value, categories.value, voterId.value)
+  if (!body) return
   void fetch(`/api/matches/${props.matchId}/votes`, {
     method: 'PUT',
     keepalive: true,
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ votes: changedVotes.value }),
+    body: JSON.stringify(body),
   }).catch(() => {})
 }
 
@@ -185,6 +174,8 @@ function openProfile(person: ProfilePreviewPerson) {
   }
 }
 const votingOpen = computed(() => match.value?.status === 'voting')
+const finished = computed(() => match.value?.status === 'finished')
+const showGoals = computed(() => votingOpen.value || finished.value)
 const canVote = computed(() => votingOpen.value && detail.value?.is_participant)
 
 async function uploadMedia(event: Event) {
@@ -222,6 +213,13 @@ async function removeMedia(id: string) {
 function resultFor(category: string) {
   return detail.value?.results?.find((r) => r.category === category) ?? null
 }
+
+const submitLabel = computed(() => {
+  if (submitting.value) return 'Enviando…'
+  if (!ballotComplete.value) return missingLabel(missing.value.length)
+  if (draftIsDirty.value) return 'Enviar votos'
+  return 'Votos registrados ✓'
+})
 </script>
 
 <template>
@@ -273,17 +271,28 @@ function resultFor(category: string) {
     <p v-if="error" class="rounded-xl bg-dangerBg px-4 py-3 text-[13px] font-medium text-danger">{{ error }}</p>
 
     <div class="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">
-      <!-- Resultados (partida finalizada) -->
-      <template v-if="match.status === 'finished'">
-        <Card v-for="cat in RESULT_CATEGORIES" :key="cat.key" class="p-4">
+      <!-- Notas e gols (partida encerrada): primeiro o que mais interessa -->
+      <MatchScores v-if="finished" :match-id="matchId" :reload-key="scoresReloadKey" class="lg:col-span-2" />
+      <MatchGoals
+        v-if="finished"
+        :match-id="matchId"
+        :participants="participants"
+        :teams="detail.teams"
+        @changed="scoresReloadKey++"
+      />
+
+      <!-- Resultados da votação (partida encerrada) -->
+      <template v-if="finished">
+        <Card v-for="cat in resultCategories" :key="cat.key" class="p-4" :data-test="`result-${cat.key}`">
           <div class="mb-[11px] flex items-center gap-[7px] text-[13px] font-bold">
             <span
-              class="inline-flex h-7 w-7 items-center justify-center rounded-[9px]"
-              :class="cat.warnColor ? 'bg-warnBg text-warn' : 'bg-brandSoft text-brand'"
+              class="inline-flex h-7 w-7 items-center justify-center rounded-[9px] text-[15px]"
+              :class="[categoryStyle(cat.key).soft, categoryStyle(cat.key).text]"
             >
-              <template v-if="cat.warnColor">🥴</template><NavIcon v-else :name="cat.icon" :size="15" />
+              <NavIcon v-if="categoryStyle(cat.key).icon" :name="categoryStyle(cat.key).icon!" :size="15" />
+              <template v-else>{{ categoryStyle(cat.key).emoji }}</template>
             </span>
-            {{ cat.resultLabel }}
+            {{ VOTE_RESULT_LABELS[cat.key] ?? cat.label }}
           </div>
           <template v-if="resultFor(cat.key)?.winners.length">
             <button
@@ -292,12 +301,12 @@ function resultFor(category: string) {
               type="button"
               :aria-label="`Ver perfil de ${winner.name}`"
               class="mb-2 flex w-full min-w-0 items-center gap-2.5 rounded-xl border-2 px-3 py-[9px] text-left hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
-              :class="cat.warnColor ? 'border-warn bg-warnBg' : 'border-brand bg-brandSoft'"
+              :class="[categoryStyle(cat.key).border, categoryStyle(cat.key).soft]"
               @click="openProfile(winner)"
             >
               <Avatar :name="winner.name" :color="winner.avatar_color" :url="winner.avatar_url" size="sm" />
               <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ winner.name }}</span>
-              <span class="shrink-0 text-[13px] font-bold" :class="cat.warnColor ? 'text-warn' : 'text-brand'">
+              <span class="shrink-0 text-[13px] font-bold" :class="categoryStyle(cat.key).text">
                 {{ winner.votes }} {{ winner.votes === 1 ? 'voto' : 'votos' }}
               </span>
             </button>
@@ -306,70 +315,57 @@ function resultFor(category: string) {
         </Card>
       </template>
 
-      <!-- Votação aberta (FUT-005: 3 categorias) -->
+      <!-- Votação aberta: cédula com as 5 categorias -->
       <template v-else-if="votingOpen">
-        <Card v-for="cat in VOTE_CATEGORIES" :key="cat.key" class="p-4">
-          <div class="mb-[11px] flex items-center justify-between">
+        <Card class="min-w-0 p-4" data-test="ballot">
+          <div class="mb-3 flex items-center justify-between gap-2">
             <span class="inline-flex items-center gap-[7px] text-[13px] font-bold">
-              <span
-                class="inline-flex h-7 w-7 items-center justify-center rounded-[9px] text-[15px]"
-                :class="cat.warnColor ? 'bg-warnBg' : 'bg-brandSoft text-brand'"
-              ><template v-if="cat.warnColor">🥴</template><NavIcon v-else :name="cat.icon" :size="15" /></span>
-              {{ cat.label }}
-            </span>
-            <span class="text-[11.5px] font-medium text-ink3">
-              {{ marks[cat.key].length }}/{{ cat.maxVotes }} {{ cat.maxVotes === 1 ? 'voto' : 'votos' }}<template v-if="!cat.selfVote"> · sem voto em si mesmo</template>
-            </span>
-          </div>
-          <div class="flex flex-col gap-2">
-            <button
-              v-for="player in (cat.selfVote ? participants : participants.filter((p) => p.user_id !== auth.user?.id))"
-              :key="player.user_id"
-              type="button"
-              :disabled="!canVote"
-              class="flex items-center gap-2.5 rounded-xl px-3 py-[9px] text-left disabled:opacity-60"
-              :class="marks[cat.key].includes(player.user_id) ? 'border-2 ' + (cat.warnColor ? 'border-warn bg-warnBg' : 'border-brand bg-brandSoft') : 'border border-border'"
-              @click="toggleMark(cat.key, player.user_id)"
-            >
-              <Avatar :name="player.name" :color="player.avatar_color" :url="player.avatar_url" size="sm" />
-              <span class="flex-1 text-sm" :class="marks[cat.key].includes(player.user_id) ? 'font-semibold' : 'font-medium'">
-                {{ player.user_id === auth.user?.id ? 'Você' : player.name }}
+              <span class="inline-flex h-7 w-7 items-center justify-center rounded-[9px] bg-brandSoft text-brand">
+                <NavIcon name="trophy" :size="15" />
               </span>
-              <Badge v-if="player.kind === 'guest'" tone="info">Avulso</Badge>
-              <span
-                v-if="marks[cat.key].includes(player.user_id)"
-                class="flex h-5 w-5 items-center justify-center rounded-full"
-                :class="cat.warnColor ? 'bg-warn' : 'bg-brand'"
-              >
-                <NavIcon name="check" :size="11" :stroke-width="3" class="text-white" />
-              </span>
-              <span v-else class="h-5 w-5 rounded-full border-2 border-border" />
-            </button>
+              Sua votação
+            </span>
+            <Badge v-if="canVote && !draftIsDirty && ballotComplete" tone="success">Votos enviados</Badge>
           </div>
-          <p v-if="!detail.is_participant && cat.key === 'worst_player'" class="mt-3 text-xs text-ink3">
+          <VoteBallot
+            :categories="categories"
+            :participants="participants"
+            :marks="marks"
+            :voter-id="auth.user?.id"
+            :disabled="!canVote"
+            @toggle="toggleMark"
+          />
+          <p v-if="!detail.is_participant" class="mt-3 text-xs text-ink3">
             Somente quem participou da partida pode votar.
           </p>
         </Card>
 
         <!-- Botão de envio (FUT-003) -->
-        <div v-if="canVote" class="sticky bottom-[calc(3.5rem+max(env(safe-area-inset-bottom),1.25rem))] z-10 flex flex-col gap-2 lg:bottom-4">
+        <div v-if="canVote" class="sticky bottom-[calc(3.5rem+max(env(safe-area-inset-bottom),1.25rem))] z-10 flex flex-col gap-2 lg:bottom-4 lg:col-start-1">
           <button
             type="button"
-            :disabled="submitting"
-            class="flex h-[50px] items-center justify-center gap-2 rounded-[13px] text-[15px] font-bold shadow-lg transition"
-            :class="
-              draftIsDirty
-                ? 'bg-brand text-brandInk'
-                : 'bg-surface text-ink3 border border-border'
-            "
+            :disabled="submitting || !ballotComplete"
+            data-test="submit-votes"
+            class="flex h-[50px] items-center justify-center gap-2 rounded-[13px] text-[15px] font-bold shadow-lg transition disabled:cursor-not-allowed"
+            :class="ballotComplete && draftIsDirty ? 'bg-brand text-brandInk' : 'border border-border bg-surface text-ink3'"
             @click="submitVotes"
           >
-            <template v-if="submitting">Enviando…</template>
-            <template v-else-if="draftIsDirty">Enviar votos</template>
-            <template v-else>Votos registrados ✓</template>
+            {{ submitLabel }}
           </button>
+          <p v-if="!ballotComplete" class="text-center text-[12px] font-medium text-ink3">
+            Falta: {{ missing.map((c) => c.label).join(', ') }}
+          </p>
           <p v-if="savedToast" class="text-center text-[12.5px] font-semibold text-brand">Votos registrados ✓</p>
         </div>
+
+        <!-- Gols durante a votação (o replay costuma sair depois do jogo) -->
+        <MatchGoals
+          v-if="showGoals"
+          :match-id="matchId"
+          :participants="participants"
+          :teams="detail.teams"
+          class="lg:col-start-2 lg:row-start-1"
+        />
       </template>
 
       <!-- Participantes -->

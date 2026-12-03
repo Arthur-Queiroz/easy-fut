@@ -24,12 +24,16 @@ ver o motivo e pagar o que devem.
 2. **Partida:** admin cria; jogadores ativos confirmam `going`/`not_going`
    até o prazo; o sistema fecha as confirmações; admin sorteia ou monta os
    times; admin encerra a partida e abre a votação.
-3. **Votação:** artilheiro (`top_scorer`), perna de pau (`worst_player`) e
-   melhor gol (`best_goal`). Abre sozinha depois do fim da partida.
-4. **Cobranças:** mensalidade mensal rateada entre ativos ou cobrança avulsa
+3. **Votação:** MVP (`top_scorer`), melhor defensor, melhores passes, perna
+   de pau (`worst_player`) e melhor gol (`best_goal`). Abre sozinha depois do
+   fim da partida.
+4. **Notas e ranking:** o admin lança gols e assistências revendo o replay;
+   com os votos, cada jogador ganha uma nota de 0 a 10 por partida, e as
+   médias formam o ranking do mês, da temporada e geral.
+5. **Cobranças:** mensalidade mensal rateada entre ativos ou cobrança avulsa
    de partida rateada entre participantes escolhidos. Pagamento por Pix
    dinâmico do Mercado Pago com webhook, ou baixa manual pelo admin.
-5. **Avisos:** Web Push de partida criada, lembrete antes do prazo e avisos
+6. **Avisos:** Web Push de partida criada, lembrete antes do prazo e avisos
    manuais do admin. WhatsApp para convites e lembretes de cobrança vencida.
 
 ## Integrações externas

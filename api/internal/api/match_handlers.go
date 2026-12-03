@@ -42,18 +42,24 @@ func (s *Server) handleNextMatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListMatches(w http.ResponseWriter, r *http.Request) {
-	matches, err := s.store.ListMatches(r.Context(), r.URL.Query().Get("month"))
+	list, err := s.store.ListMatches(r.Context(), r.URL.Query().Get("month"))
 	if err != nil {
 		writeStoreError(w, err)
 		return
 	}
-	// O histórico mostra os vencedores de cada partida finalizada.
+	// O histórico mostra os vencedores e o artilheiro de cada partida finalizada.
+	type goalLeader struct {
+		UserID string `json:"user_id"`
+		Name   string `json:"name"`
+		Goals  int    `json:"goals"`
+	}
 	type matchWithResults struct {
 		store.Match
-		Results []store.VoteResult `json:"results,omitempty"`
+		Results     []store.VoteResult `json:"results,omitempty"`
+		GoalLeaders []goalLeader       `json:"goal_leaders,omitempty"`
 	}
-	out := make([]matchWithResults, 0, len(matches))
-	for _, m := range matches {
+	out := make([]matchWithResults, 0, len(list))
+	for _, m := range list {
 		item := matchWithResults{Match: m}
 		if m.Status == "finished" {
 			results, err := s.store.VoteResults(r.Context(), m.ID)
@@ -62,6 +68,18 @@ func (s *Server) handleListMatches(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			item.Results = results
+			summary, err := s.store.PlayerGoalSummary(r.Context(), m.ID)
+			if err != nil {
+				writeStoreError(w, err)
+				return
+			}
+			for _, id := range goalLeaderIDs(summary) {
+				for _, p := range summary {
+					if p.UserID == id {
+						item.GoalLeaders = append(item.GoalLeaders, goalLeader{UserID: p.UserID, Name: p.Name, Goals: p.Goals})
+					}
+				}
+			}
 		}
 		out = append(out, item)
 	}
@@ -226,42 +244,44 @@ func (s *Server) handleVote(w http.ResponseWriter, r *http.Request) {
 // cada categoria enviada, os candidatos que devem valer. Trocar um voto vira
 // uma requisição só, sem depender da ordem entre DELETE e POST.
 func (s *Server) handleReplaceVotes(w http.ResponseWriter, r *http.Request) {
-	votes, ok := decodeVoteSubmission(w, r)
+	votes, complete, ok := decodeVoteSubmission(w, r)
 	if !ok {
 		return
 	}
-	if err := s.replaceVotes(r.Context(), r.PathValue("id"), currentUser(r).ID, votes); err != nil {
+	if err := s.replaceVotes(r.Context(), r.PathValue("id"), currentUser(r).ID, votes, complete); err != nil {
 		writeStoreError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// decodeVoteSubmission lê {votes: {categoria: [ids]}} e valida o formato
-// (categoria conhecida, ids uuid). Responde 400 e devolve false se não der.
-func decodeVoteSubmission(w http.ResponseWriter, r *http.Request) (map[matches.Category][]string, bool) {
+// decodeVoteSubmission lê {votes: {categoria: [ids]}, complete} e valida o
+// formato (categoria conhecida, ids uuid). complete marca a cédula completa da
+// PWA atual (matches.Submission). Responde 400 e devolve false se não der.
+func decodeVoteSubmission(w http.ResponseWriter, r *http.Request) (map[matches.Category][]string, bool, bool) {
 	var body struct {
-		Votes map[string][]string `json:"votes"`
+		Votes    map[string][]string `json:"votes"`
+		Complete bool                `json:"complete"`
 	}
 	if !decodeJSON(w, r, &body) {
-		return nil, false
+		return nil, false, false
 	}
 	votes := make(map[matches.Category][]string, len(body.Votes))
 	for raw, candidates := range body.Votes {
 		category, err := matches.ParseCategory(raw)
 		if err != nil {
 			writeStoreError(w, err)
-			return nil, false
+			return nil, false, false
 		}
 		for _, id := range candidates {
 			if _, err := uuid.Parse(id); err != nil {
 				writeError(w, http.StatusBadRequest, "candidate_id inválido")
-				return nil, false
+				return nil, false, false
 			}
 		}
 		votes[category] = candidates
 	}
-	return votes, true
+	return votes, body.Complete, true
 }
 
 // handleRemoveVote desfaz o voto do usuário num candidato da categoria.
@@ -488,6 +508,7 @@ func (s *Server) handleCloseVoting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.logVoteWinners(r, matchID)
+	s.recomputeScores(r, matchID)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

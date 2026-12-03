@@ -246,9 +246,26 @@ func (s *Store) ChangeUserStatus(ctx context.Context, userID, newStatus, reason 
 }
 
 type UserStats struct {
-	MatchesPlayed  int `json:"matches_played"`
-	TopScorerCount int `json:"top_scorer_count"`
-	WorstCount     int `json:"worst_count"`
+	MatchesPlayed int `json:"matches_played"`
+	// TopScorerCount conta os títulos de MVP (chave antiga do voto); fica
+	// para a PWA anterior. MVPCount é o mesmo número com o nome atual.
+	TopScorerCount    int `json:"top_scorer_count"`
+	MVPCount          int `json:"mvp_count"`
+	BestDefenderCount int `json:"best_defender_count"`
+	BestPasserCount   int `json:"best_passer_count"`
+	WorstCount        int `json:"worst_count"`
+	GoalLeaderCount   int `json:"goal_leader_count"`
+	Goals             int `json:"goals"`
+	Assists           int `json:"assists"`
+
+	AvgScore     *float64      `json:"avg_score"`
+	RecentScores []RecentScore `json:"recent_scores"`
+}
+
+type RecentScore struct {
+	MatchID   string  `json:"match_id"`
+	MatchDate string  `json:"match_date"`
+	Score     float64 `json:"score"`
 }
 
 // UserStats conta participações e títulos em partidas finalizadas. Um "título" é
@@ -279,9 +296,67 @@ func (s *Store) UserStats(ctx context.Context, userID string) (UserStats, error)
 			category, userID).Scan(&n)
 		return n, err
 	}
-	if st.TopScorerCount, err = countTitles("top_scorer"); err != nil {
-		return st, err
+	titles := map[string]*int{
+		"top_scorer":    &st.TopScorerCount,
+		"best_defender": &st.BestDefenderCount,
+		"best_passer":   &st.BestPasserCount,
+		"worst_player":  &st.WorstCount,
 	}
-	st.WorstCount, err = countTitles("worst_player")
-	return st, err
+	for category, dst := range titles {
+		if *dst, err = countTitles(category); err != nil {
+			return st, err
+		}
+	}
+	st.MVPCount = st.TopScorerCount
+	return st, s.scoreStats(ctx, userID, &st)
+}
+
+// scoreStats completa as estatísticas com artilharia, gols, assistências e notas.
+func (s *Store) scoreStats(ctx context.Context, userID string, st *UserStats) error {
+	err := s.pool.QueryRow(ctx, `
+		with goals as (
+			select g.match_id, g.scorer_id, count(*) as goals,
+			       max(count(*)) over (partition by g.match_id) as max_goals
+			from match_goals g
+			join matches m on m.id = g.match_id
+			where m.status = 'finished' and m.stats_confirmed_at is not null
+			group by g.match_id, g.scorer_id
+		)
+		select count(*) from goals where scorer_id = $1 and goals = max_goals`, userID).Scan(&st.GoalLeaderCount)
+	if err != nil {
+		return err
+	}
+	err = s.pool.QueryRow(ctx, `
+		select count(*) filter (where g.scorer_id = $1)::int,
+		       count(*) filter (where g.assist_id = $1)::int
+		from match_goals g join matches m on m.id = g.match_id and m.status = 'finished'
+		where g.scorer_id = $1 or g.assist_id = $1`, userID).Scan(&st.Goals, &st.Assists)
+	if err != nil {
+		return err
+	}
+	err = s.pool.QueryRow(ctx, `
+		select round(avg(score), 1)::float8 from match_player_scores where user_id = $1`, userID).Scan(&st.AvgScore)
+	if err != nil {
+		return err
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		select m.id, m.match_date::text, ps.score::float8
+		from match_player_scores ps join matches m on m.id = ps.match_id
+		where ps.user_id = $1
+		order by m.match_date desc, m.created_at desc
+		limit 5`, userID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	st.RecentScores = []RecentScore{}
+	for rows.Next() {
+		var r RecentScore
+		if err := rows.Scan(&r.MatchID, &r.MatchDate, &r.Score); err != nil {
+			return err
+		}
+		st.RecentScores = append(st.RecentScores, r)
+	}
+	return rows.Err()
 }

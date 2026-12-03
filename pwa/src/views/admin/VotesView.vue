@@ -7,9 +7,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, errorMessage } from '../../api/client'
 import type { ConfirmationEntry, Match, MatchDetail, VoteCategory } from '../../api/types'
 import { countdown, formatDMY, formatTimestamp, weekdayShort } from '../../lib/format'
+import { categoryStyle } from '../../lib/voteCategories'
 import type { SearchOption } from '../../lib/search'
 import {
-  MATCH_STATUS_LABELS, MAX_VOTES_PER_CATEGORY, VOTE_CATEGORIES, VOTE_CATEGORY_LABELS,
+  MATCH_STATUS_LABELS, MAX_VOTES_PER_BALLOT, VOTE_CATEGORIES, VOTE_CATEGORY_LABELS,
   categoryBars, filterVotes, matchMatchesQuery, playerSummary,
   type FlatVote, type MatchVoteSummary, type ParticipationItem, type VoteTally,
 } from '../../lib/votes'
@@ -26,7 +27,6 @@ import SearchSelect from '../../components/ui/SearchSelect.vue'
 const route = useRoute()
 const router = useRouter()
 
-const CATEGORY_ICONS: Record<VoteCategory, string> = { top_scorer: 'trophy', worst_player: '', best_goal: 'ball' }
 
 const matches = ref<Match[]>([])
 const summaries = ref<MatchVoteSummary[]>([])
@@ -143,7 +143,7 @@ const player = computed(() => participants.value.find((p) => p.user_id === playe
 const voterIds = computed(() => new Set(flat.value.map((v) => v.voter_id)))
 const votersCount = computed(() => participants.value.filter((p) => voterIds.value.has(p.user_id)).length)
 const participation = computed(() => (participants.value.length ? Math.round((votersCount.value / participants.value.length) * 100) : 0))
-const possibleVotes = computed(() => participants.value.length * VOTE_CATEGORIES.length * MAX_VOTES_PER_CATEGORY)
+const possibleVotes = computed(() => participants.value.length * MAX_VOTES_PER_BALLOT)
 const notVoted = computed(() => participants.value.filter((p) => !voterIds.value.has(p.user_id)))
 const votingOpen = computed(() => selectedMatch.value?.status === 'voting')
 // Encerrada pelo admin antes do prazo, voting_closes_at fica no futuro: aí
@@ -301,7 +301,7 @@ const names = (list: { name: string }[]) => list.map((x) => x.name).join(', ')
           <Card class="px-[18px] py-4">
             <div class="text-[12px] font-semibold text-ink3">Votos registrados</div>
             <div class="font-condensed text-[38px] font-bold leading-[1.05]">{{ flat.length }}</div>
-            <div class="mt-1 text-[12px] text-ink2">de {{ possibleVotes }} possíveis ({{ VOTE_CATEGORIES.length }} categorias × {{ MAX_VOTES_PER_CATEGORY }})</div>
+            <div class="mt-1 text-[12px] text-ink2">de {{ possibleVotes }} possíveis ({{ VOTE_CATEGORIES.length }} categorias, até {{ MAX_VOTES_PER_BALLOT }} por cédula)</div>
           </Card>
           <Card class="px-[18px] py-4">
             <div class="text-[12px] font-semibold text-ink3">Votação</div>
@@ -343,7 +343,7 @@ const names = (list: { name: string }[]) => list.map((x) => x.name).join(', ')
               {{ historyOpen ? 'Fechar histórico' : 'Histórico em todas as partidas' }}
             </button>
           </div>
-          <div class="mt-3 grid gap-2 sm:grid-cols-3">
+          <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             <div v-for="c in VOTE_CATEGORIES" :key="c" class="rounded-xl bg-surface2 px-3 py-2.5">
               <div class="text-[11px] font-bold uppercase tracking-[.08em] text-ink3">{{ VOTE_CATEGORY_LABELS[c] }}</div>
               <div class="mt-1 text-[12.5px]">
@@ -372,11 +372,11 @@ const names = (list: { name: string }[]) => list.map((x) => x.name).join(', ')
         </Card>
 
         <!-- Apuração por categoria -->
-        <div class="grid gap-3 lg:grid-cols-3">
+        <div class="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
           <Card v-for="chart in charts" :key="chart.category" class="flex flex-col p-4" :data-test="`chart-${chart.category}`">
             <div class="flex items-center gap-2">
-              <NavIcon v-if="CATEGORY_ICONS[chart.category]" :name="CATEGORY_ICONS[chart.category]" :size="16" class="text-ink2" />
-              <span v-else class="text-[15px] leading-none">🥴</span>
+              <NavIcon v-if="categoryStyle(chart.category).icon" :name="categoryStyle(chart.category).icon!" :size="16" class="text-ink2" />
+              <span v-else class="text-[15px] leading-none" aria-hidden="true">{{ categoryStyle(chart.category).emoji }}</span>
               <span class="text-[14px] font-bold">{{ VOTE_CATEGORY_LABELS[chart.category] }}</span>
               <span class="ml-auto text-[12px] text-ink3">{{ votesLabel(chart.total) }}</span>
             </div>

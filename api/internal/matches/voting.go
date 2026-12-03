@@ -17,14 +17,19 @@ const (
 // Category é uma das categorias da votação pós-jogo.
 type Category string
 
+// TopScorer é o voto de MVP (melhor jogador). A chave continua "top_scorer"
+// por compatibilidade com a PWA anterior; artilheiro agora é quem fez mais
+// gols (ver goals.go), não um voto.
 const (
-	TopScorer   Category = "top_scorer"
-	WorstPlayer Category = "worst_player"
-	BestGoal    Category = "best_goal" // FUT-005: mesmas regras do artilheiro
+	TopScorer    Category = "top_scorer"
+	BestDefender Category = "best_defender"
+	BestPasser   Category = "best_passer"
+	WorstPlayer  Category = "worst_player"
+	BestGoal     Category = "best_goal" // FUT-005: opcional, 1 voto, fora da nota
 )
 
 // Categories lista as categorias na ordem em que são apresentadas.
-var Categories = []Category{TopScorer, WorstPlayer, BestGoal}
+var Categories = []Category{TopScorer, BestDefender, BestPasser, WorstPlayer, BestGoal}
 
 // MaxVotesPerCategory é quantos jogadores distintos cada participante pode
 // votar em uma categoria. best_goal é exceção: apenas 1 voto (o gol da
@@ -39,16 +44,43 @@ func MaxVotesFor(c Category) int {
 	return MaxVotesPerCategory
 }
 
+// MinVotesFor é o mínimo exigido numa cédula completa: 1 voto obrigatório nas
+// categorias que entram na nota; melhor gol é opcional.
+func MinVotesFor(c Category) int {
+	if c.Scored() {
+		return 1
+	}
+	return 0
+}
+
+// Scored diz se a categoria entra na nota do jogador.
+func (c Category) Scored() bool {
+	return c != BestGoal
+}
+
+// AllowsSelfVote: só no melhor gol vale votar em si mesmo.
+func (c Category) AllowsSelfVote() bool {
+	return c == BestGoal
+}
+
 var (
 	ErrInvalidCategory = errors.New("categoria inválida")
 	ErrVotingClosed    = errors.New("a votação desta partida não está aberta")
 	ErrNotParticipant  = errors.New("somente quem participou da partida pode votar e receber votos")
-	ErrSelfWorstVote   = errors.New("não vale votar em si mesmo nessa categoria")
+	ErrSelfVote        = errors.New("não vale votar em si mesmo nessa categoria")
 	ErrDuplicateVote   = errors.New("você já votou neste jogador nesta categoria")
 	// ErrVoteLimit é o sentinel; a mensagem exibida vem de VoteLimitError,
 	// que envolve este erro com o número correto da categoria (2 ou 1).
 	ErrVoteLimit = errors.New("você já usou seu(s) 2 voto(s) nesta categoria")
+	// ErrIncompleteBallot: a cédula completa precisa de 1 voto em cada
+	// categoria obrigatória; a mensagem final vem de IncompleteBallotError.
+	ErrIncompleteBallot = errors.New("escolha ao menos 1 jogador em cada categoria")
 )
+
+// IncompleteBallotError diz qual categoria ficou sem voto.
+func IncompleteBallotError(c Category) error {
+	return fmt.Errorf("%w (falta %s)", ErrIncompleteBallot, c.Title())
+}
 
 // VoteLimitError envolve o sentinel com o número correto da categoria
 // (2 votos; 1 no melhor gol). O texto do sentinel cobre o caso comum (2).
@@ -67,15 +99,64 @@ func ParseCategory(raw string) (Category, error) {
 	return "", ErrInvalidCategory
 }
 
-// Label é o nome da categoria como o grupo fala.
+// Label é o nome da categoria como o grupo fala ("foi eleito <label>").
 func (c Category) Label() string {
 	switch c {
+	case BestDefender:
+		return "melhor defensor"
+	case BestPasser:
+		return "melhor passador"
 	case WorstPlayer:
 		return "perna de pau"
 	case BestGoal:
 		return "melhor gol"
 	}
-	return "artilheiro"
+	return "MVP"
+}
+
+// Title é o nome da categoria na tela de votação e no resultado.
+func (c Category) Title() string {
+	switch c {
+	case BestDefender:
+		return "Melhor defensor"
+	case BestPasser:
+		return "Melhores passes"
+	case WorstPlayer:
+		return "Perna de pau"
+	case BestGoal:
+		return "Melhor gol"
+	}
+	return "MVP da partida"
+}
+
+// CategoryInfo descreve a categoria para a PWA (GET /vote-categories).
+type CategoryInfo struct {
+	Key       Category `json:"key"`
+	Label     string   `json:"label"`
+	Title     string   `json:"title"`
+	Polarity  string   `json:"polarity"`
+	MinVotes  int      `json:"min_votes"`
+	MaxVotes  int      `json:"max_votes"`
+	AllowSelf bool     `json:"allow_self"`
+	Scored    bool     `json:"scored"`
+	Order     int      `json:"order"`
+}
+
+// CategoryInfos lista as categorias com suas regras, na ordem de exibição.
+func CategoryInfos() []CategoryInfo {
+	out := make([]CategoryInfo, 0, len(Categories))
+	for i, c := range Categories {
+		polarity := "positive"
+		if c == WorstPlayer {
+			polarity = "negative"
+		}
+		out = append(out, CategoryInfo{
+			Key: c, Label: c.Title(), Title: c.Label(), Polarity: polarity,
+			MinVotes: MinVotesFor(c), MaxVotes: MaxVotesFor(c),
+			AllowSelf: c.AllowsSelfVote(), Scored: c.Scored(), Order: i + 1,
+		})
+	}
+	return out
 }
 
 // CheckVotingOpen vale para votar e para desfazer um voto.
@@ -113,8 +194,8 @@ func (b Ballot) Validate() error {
 	if !b.VoterPlayed || !b.CandidatePlayed {
 		return ErrNotParticipant
 	}
-	if b.Category == WorstPlayer && b.CandidateID == b.VoterID {
-		return ErrSelfWorstVote
+	if !b.Category.AllowsSelfVote() && b.CandidateID == b.VoterID {
+		return ErrSelfVote
 	}
 	if slices.Contains(b.PreviousVotes, b.CandidateID) {
 		return ErrDuplicateVote
@@ -129,11 +210,16 @@ func (b Ballot) Validate() error {
 // "Enviar votos": para cada categoria, os candidatos que devem valer. Uma
 // lista vazia desfaz os votos da categoria; uma categoria ausente fica como
 // está.
+//
+// Complete marca a cédula completa da PWA atual: as categorias obrigatórias
+// precisam de ao menos 1 voto. Sem Complete (PWA anterior em cache) valem só
+// os limites, para não travar quem ainda não atualizou o app.
 type Submission struct {
 	MatchStatus  string
 	VoterID      string
 	Votes        map[Category][]string
 	Participants []string // quem confirmou presença (going)
+	Complete     bool
 }
 
 // Validate aplica a cada candidato as regras de Ballot, como se os votos da
@@ -159,6 +245,13 @@ func (s Submission) Validate() error {
 			}
 			if err := b.Validate(); err != nil {
 				return err
+			}
+		}
+	}
+	if s.Complete {
+		for _, c := range Categories {
+			if len(s.Votes[c]) < MinVotesFor(c) {
+				return IncompleteBallotError(c)
 			}
 		}
 	}
