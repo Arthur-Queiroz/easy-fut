@@ -49,6 +49,12 @@ func (r *Runner) Start() {
 	mustAdd("*/5 * * * *", r.sendDueNotifications)
 	mustAdd("15 8 * * *", r.materializeRecurring) // diário, 05:15 SP (FUT-004)
 
+	// Carga inicial das conquistas com o histórico, uma única vez e em silêncio.
+	go func() {
+		if err := r.store.BackfillAchievements(context.Background()); err != nil {
+			log.Printf("conquistas: carga inicial: %v", err)
+		}
+	}()
 	r.cron.Start()
 }
 
@@ -87,6 +93,9 @@ func (r *Runner) closeExpiredVoting() {
 					matches.WinnerAnnouncement(matches.Category(res.Category), winner.Name))
 			}
 		}
+	}
+	if len(ids) > 0 {
+		r.store.SyncAchievementsAndLog(ctx)
 	}
 }
 

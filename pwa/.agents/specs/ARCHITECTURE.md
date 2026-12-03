@@ -9,7 +9,9 @@ src/
   api/types.ts          tipos espelhando o JSON da API Go
   api/publicGuests.ts   endpoints públicos do avulso (tipos, chamadas, token da inscrição)
   api/voteCategories.ts useVoteCategories(): GET /vote-categories com cache em memória
+  api/achievements.ts   GET /me/achievements e POST /me/achievements/seen
   components/
+    AchievementHighlight modal de conquista nova (montado no App, só em telas do jogador ativo)
     MatchDetailContent  detalhe da partida (cédula VoteBallot, MatchScores, MatchGoals/GoalEditor, mídia)
     ui/                 Card, Badge, Avatar, BaseButton, Modal, EmptyState, SearchSelect…
     layout/             MobileShell (app), AdminLayout, PublicShell (avulso), BottomNav, PlayerSidebar, NavIcon
@@ -18,7 +20,7 @@ src/
   views/
     auth/               convite, cadastro, login, recuperação de senha
     guest/              avulso, sem login: partidas e inscrição, acompanhamento do Pix, voto por link
-    app/                início, partida, times, pagamentos, histórico, ranking, perfil, bloqueado
+    app/                início, partida, times, pagamentos, histórico, ranking, conquistas, perfil, bloqueado
     admin/              painel, partidas, usuários, mensalidades, convites, avisos, configurações
   lib/
     format.ts           datas e valores no padrão brasileiro
@@ -29,6 +31,7 @@ src/
     voteCategories.ts   lista estática das 5 categorias (igual a /vote-categories), rótulos e estilos
     voteDraft.ts        rascunho e cédula da votação (membro e avulso): limites, autovoto, cédula completa
     score.ts            cor da nota e campos/validação de "Pesos da nota"
+    achievements.ts     níveis, progresso, raridade e conteúdo do destaque das conquistas
 public/push-sw.js       handler de push importado pelo service worker gerado
 design/design/          mockups e tokens originais (referência visual)
 ```

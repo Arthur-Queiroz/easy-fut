@@ -49,6 +49,9 @@ export interface MemberProfile {
   role: 'admin' | 'player'
   created_at: string
   stats: UserStats
+  // Conquistas (2026-12-03): só as desbloqueadas, nível mais alto de cada uma,
+  // mais recentes primeiro. Opcional para respostas antigas da API.
+  achievements?: ProfileAchievement[]
 }
 
 export interface ProfilePreviewPerson {
@@ -439,4 +442,53 @@ export interface Ranking {
   min_matches: number
   players: RankingPlayer[]
   below_min: RankingPlayer[]
+}
+
+// Conquistas (2026-12-03) — ver .agents/specs/design/2026-12-03-conquistas.md §5.
+
+export interface AchievementTier {
+  level: number // 1 bronze, 2 prata, 3 ouro; únicas têm só o nível 1
+  label: string // 'Bronze' | 'Prata' | 'Ouro'; '' nas conquistas únicas
+  threshold: number
+  unlocked_at: string | null // 'YYYY-MM-DD'
+  match_id: string | null
+  rarity_pct: number // % dos membros ativos com este nível (inteiro)
+}
+
+export interface Achievement {
+  key: string
+  name: string
+  emoji: string
+  description: string
+  unit: string
+  current: number // Regular (`consistent`): média × 10 (72 = 7,2); únicas: 0 ou 1
+  tiers: AchievementTier[]
+  scored_matches?: number // só na Regular: partidas com nota
+  min_scored_matches?: number // só na Regular: partidas com nota exigidas (5)
+}
+
+export interface UnseenAchievement {
+  key: string
+  level: number
+  name: string
+  emoji: string
+  label: string
+  unlocked_at: string
+  backfill: boolean // veio da carga inicial do histórico
+}
+
+export interface MyAchievements {
+  achievements: Achievement[]
+  unseen: UnseenAchievement[] // mais recentes primeiro
+  unlocked_count: number
+  total_count: number
+}
+
+export interface ProfileAchievement {
+  key: string
+  name: string
+  emoji: string
+  level: number
+  label: string
+  unlocked_at: string
 }

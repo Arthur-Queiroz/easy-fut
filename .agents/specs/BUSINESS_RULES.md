@@ -154,6 +154,32 @@ Spec: `.agents/specs/design/2026-12-03-score-de-jogadores.md`. Código:
   partidas do período, arredondado para cima. Desempate: mais partidas, mais
   títulos de MVP, nome.
 
+## Conquistas
+
+Spec: `.agents/specs/design/2026-12-03-conquistas.md`. Código:
+`api/internal/achievements` (catálogo e avaliação) e
+`api/internal/store/achievements.go`.
+
+- Catálogo fixo no código: conquistas com bronze/prata/ouro (partidas
+  jogadas 5/15/30, partidas seguidas 3/5/8, MVP, melhor defensor, melhores
+  passes, melhor gol, artilheiro e perna de pau 1/3/5, gols e assistências
+  1/5/15) e únicas (estreia, hat-trick, nota ≥ 8, nota 10, média ≥ 7 com 5
+  notas). Só membros; avulsos não recebem.
+- Contam as partidas `finished` do grupo em ordem de data. Partidas seguidas
+  zeram quando o membro não jogou; canceladas não entram. Títulos votados
+  seguem a apuração (empate conta). Gols, assistências, artilheiro e
+  hat-trick só com as estatísticas confirmadas.
+- Um nível desbloqueado é gravado com a data da partida em que foi alcançado
+  e nunca é retirado.
+- Sincronização ao finalizar a votação (admin e cron) e ao confirmar as
+  estatísticas: os desbloqueios novos de cada membro viram uma linha no feed
+  (`"Bruno conquistou Hat-trick e Artilheiro · Bronze"`). Sem push.
+- Carga inicial do histórico uma vez no startup dos jobs, em silêncio
+  (`backfill`, sem feed), marcada em `achievements_backfilled`.
+- `GET /me/achievements` (progresso, raridade entre membros ativos e não
+  vistas) e `POST /me/achievements/seen`; o perfil de outro membro mostra só
+  as desbloqueadas.
+
 ## Cobranças
 
 Lotes (`charge_batches.kind`):

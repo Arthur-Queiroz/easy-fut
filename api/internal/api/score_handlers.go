@@ -206,6 +206,7 @@ func (s *Server) handleConfirmStats(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	s.store.SyncAchievementsAndLog(r.Context())
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

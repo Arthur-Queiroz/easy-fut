@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, errorMessage } from '../api/client'
 import type { MemberProfile, ProfilePreviewPerson } from '../api/types'
 import { formatMonthYearShort } from '../lib/format'
+import { achievementTitle, formatUnlockedAt, tierClass } from '../lib/achievements'
 import PlayerStatsSummary from './PlayerStatsSummary.vue'
 import Avatar from './ui/Avatar.vue'
 import Modal from './ui/Modal.vue'
@@ -61,7 +62,25 @@ watch(() => props.person, async (person) => {
       </div>
       <p v-if="loading" role="status" class="mt-5 text-sm text-ink3">Carregando perfil…</p>
       <p v-else-if="error" role="alert" class="mt-5 text-sm text-danger">{{ error }}</p>
-      <PlayerStatsSummary v-else-if="profile" :stats="profile.stats" awards class="mt-6 w-full" />
+      <template v-else-if="profile">
+        <PlayerStatsSummary :stats="profile.stats" awards class="mt-6 w-full" />
+        <section class="mt-5 w-full min-w-0 text-left" data-test="profile-achievements">
+          <div class="text-[12px] font-semibold text-ink2">Conquistas</div>
+          <ul v-if="profile.achievements?.length" class="mt-2 flex flex-wrap gap-1.5">
+            <li
+              v-for="item in profile.achievements"
+              :key="item.key"
+              class="inline-flex max-w-full items-center gap-1.5 rounded-[9px] px-2.5 py-1 text-[12.5px] font-semibold"
+              :class="item.label ? tierClass(item.level) : 'bg-brandSoft text-brand'"
+              :title="`Desbloqueada em ${formatUnlockedAt(item.unlocked_at)}`"
+            >
+              <span aria-hidden="true">{{ item.emoji }}</span>
+              <span class="min-w-0 truncate">{{ achievementTitle(item) }}</span>
+            </li>
+          </ul>
+          <p v-else class="mt-1.5 text-[12.5px] text-ink3">Nenhuma conquista ainda.</p>
+        </section>
+      </template>
       <p v-else-if="person.kind === 'guest'" class="mt-5 text-sm text-ink3">Participou como avulso nesta partida.</p>
     </div>
   </Modal>
