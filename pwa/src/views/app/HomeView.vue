@@ -9,6 +9,7 @@ import {
 } from '../../lib/format'
 import { payableCents } from '../../lib/charges'
 import MobileShell from '../../components/layout/MobileShell.vue'
+import PlayerStatsSummary from '../../components/PlayerStatsSummary.vue'
 import NavIcon from '../../components/layout/NavIcon.vue'
 import Avatar from '../../components/ui/Avatar.vue'
 import Badge from '../../components/ui/Badge.vue'
@@ -228,21 +229,14 @@ const activityIcon = (kind: string) => {
           class="p-4 lg:flex lg:flex-col lg:p-6 xl:col-start-2"
           :class="currentCharge ? 'xl:row-start-2' : 'xl:row-start-1'"
         >
-          <SectionLabel class="lg:border-b lg:border-border lg:pb-4 lg:text-xs">Sua temporada</SectionLabel>
-          <div class="mt-3 grid grid-cols-3 gap-3 text-center lg:mt-4 xl:flex xl:flex-1 xl:flex-col xl:gap-0 xl:text-left">
-            <div class="xl:flex xl:flex-1 xl:flex-row-reverse xl:items-center xl:justify-between xl:border-b xl:border-border xl:px-1">
-              <div class="font-condensed text-[32px] font-bold leading-none lg:text-[42px]">{{ auth.stats?.matches_played ?? 0 }}</div>
-              <div class="mt-1 text-[11px] font-medium tracking-[.04em] text-ink3 xl:mt-0 xl:text-xs">PARTIDAS</div>
-            </div>
-            <div class="xl:flex xl:flex-1 xl:flex-row-reverse xl:items-center xl:justify-between xl:border-b xl:border-border xl:px-1">
-              <div class="font-condensed text-[32px] font-bold leading-none text-brand lg:text-[42px]">{{ auth.stats?.top_scorer_count ?? 0 }}</div>
-              <div class="mt-1 text-[11px] font-medium tracking-[.04em] text-ink3 xl:mt-0 xl:text-xs">ARTILHEIRO</div>
-            </div>
-            <div class="xl:flex xl:flex-1 xl:flex-row-reverse xl:items-center xl:justify-between xl:px-1">
-              <div class="font-condensed text-[32px] font-bold leading-none text-warn lg:text-[42px]">{{ auth.stats?.worst_count ?? 0 }}</div>
-              <div class="mt-1 text-[11px] font-medium tracking-[.04em] text-ink3 xl:mt-0 xl:text-xs">PERNA DE PAU</div>
-            </div>
+          <div class="flex items-center justify-between lg:border-b lg:border-border lg:pb-4">
+            <SectionLabel class="lg:text-xs">Sua temporada</SectionLabel>
+            <router-link to="/ranking" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="home-ranking-link">
+              <NavIcon name="trophy" :size="14" />
+              Ver ranking
+            </router-link>
           </div>
+          <PlayerStatsSummary :stats="auth.stats" class="mt-3 lg:mt-4 xl:flex xl:flex-1 xl:flex-col xl:justify-center" />
         </Card>
       </div>
     </div>

@@ -141,3 +141,28 @@ export function currentMonth(offset = 0): string {
   d.setMonth(d.getMonth() + offset)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 }
+
+/** Nota com 1 casa e vírgula: 7.3 → '7,3', 5 → '5,0'; sem nota → '—'. */
+export function formatScore(score: number | null | undefined): string {
+  if (score === null || score === undefined || Number.isNaN(score)) return '—'
+  return score.toFixed(1).replace('.', ',')
+}
+
+/** Pontos do detalhamento com sinal: 1.2 → '+1,2', -0.4 → '−0,4', 0 → '0,0'. */
+export function formatPoints(points: number): string {
+  const rounded = Math.round(points * 10) / 10
+  const abs = Math.abs(rounded).toFixed(1).replace('.', ',')
+  if (rounded > 0) return `+${abs}`
+  if (rounded < 0) return `−${abs}`
+  return abs
+}
+
+/** Valor bruto da nota com 2 casas: 8.05 → '8,05'. */
+export function formatRawScore(raw: number): string {
+  return raw.toFixed(2).replace('.', ',')
+}
+
+/** Fração 0–1 em porcentagem inteira: 0.444 → '44%'. */
+export function formatPercent(share: number): string {
+  return `${Math.round(share * 100)}%`
+}

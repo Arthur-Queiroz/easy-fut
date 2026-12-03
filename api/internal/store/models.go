@@ -62,6 +62,11 @@ type Match struct {
 	GuestTotalCents     int64 `json:"guest_total_cents"`
 	GuestConfirmedCount int   `json:"guest_confirmed_count"` // inscrições confirmed
 	GuestPendingCount   int   `json:"guest_pending_count"`   // reserved + pending_payment
+
+	// Score de jogadores: partidas anteriores às notas têm scoring_enabled
+	// falso; stats_confirmed_at marca a revisão dos gols pelo admin.
+	ScoringEnabled   bool       `json:"scoring_enabled"`
+	StatsConfirmedAt *time.Time `json:"stats_confirmed_at,omitempty"`
 }
 
 type ConfirmationEntry struct {

@@ -23,6 +23,7 @@ export const router = createRouter({
     { path: '/pagamentos', name: 'payments', component: () => import('../views/app/PaymentsView.vue') },
     { path: '/historico', name: 'history', component: () => import('../views/app/HistoryView.vue') },
     { path: '/historico/:matchId', name: 'match-detail', component: () => import('../views/app/MatchDetailView.vue') },
+    { path: '/ranking', name: 'ranking', component: () => import('../views/app/RankingView.vue') },
     { path: '/perfil', name: 'profile', component: () => import('../views/app/ProfileView.vue') },
 
     // Painel administrativo

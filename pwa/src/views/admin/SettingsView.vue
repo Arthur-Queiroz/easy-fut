@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { api, errorMessage } from '../../api/client'
 import { feePercentToBasisPoints, formatBasisPoints } from '../../lib/charges'
 import { centsToReaisInput, reaisInputToCents } from '../../lib/guests'
+import { SCORE_SETTING_FIELDS, validateScoreSettings } from '../../lib/score'
+import type { ScoreSettings } from '../../api/types'
 import AdminLayout from '../../components/layout/AdminLayout.vue'
 import BaseButton from '../../components/ui/BaseButton.vue'
 import Card from '../../components/ui/Card.vue'
@@ -31,6 +33,40 @@ onMounted(async () => {
   guestPriceInput.value = centsToReaisInput(data.guest_price_cents)
 })
 
+// --- Pesos da nota (endpoint próprio, salvo separado) ---
+
+const scoreSettings = ref<ScoreSettings | null>(null)
+const scoreError = ref('')
+const scoreSaved = ref(false)
+const scoreSaving = ref(false)
+
+onMounted(async () => {
+  try {
+    const { data } = await api.get<ScoreSettings>('/admin/score-settings')
+    scoreSettings.value = data
+  } catch (e) {
+    scoreError.value = errorMessage(e)
+  }
+})
+
+async function saveScoreSettings() {
+  if (!scoreSettings.value) return
+  // Campo apagado vira '' no v-model.number: não envia valor inválido.
+  scoreError.value = validateScoreSettings(scoreSettings.value)
+  if (scoreError.value) return
+  scoreSaving.value = true
+  try {
+    const { data } = await api.put<ScoreSettings>('/admin/score-settings', scoreSettings.value)
+    scoreSettings.value = data
+    scoreSaved.value = true
+    setTimeout(() => (scoreSaved.value = false), 2500)
+  } catch (e) {
+    scoreError.value = errorMessage(e)
+  } finally {
+    scoreSaving.value = false
+  }
+}
+
 async function save() {
   error.value = ''
   saving.value = true
@@ -55,7 +91,7 @@ async function save() {
 <template>
   <AdminLayout>
     <template #title>Configurações</template>
-    <template #subtitle>Regras de cobrança, votação e convites</template>
+    <template #subtitle>Regras de cobrança, votação, notas e convites</template>
 
     <div class="grid max-w-3xl gap-4">
       <Card class="px-5 py-[18px]">
@@ -124,6 +160,37 @@ async function save() {
             <input v-model="settings.invite_valid_days" type="number" min="1" class="field" />
             <span class="text-[11.5px] text-ink3">Pode ser alterada na hora de gerar cada convite.</span>
           </label>
+        </div>
+      </Card>
+
+      <Card class="px-5 py-[18px]" data-test="score-settings">
+        <SectionLabel>Pesos da nota</SectionLabel>
+        <p class="mt-1.5 text-[12px] leading-relaxed text-ink3">
+          Nota de 0 a 10 por partida: base + votos recebidos (fração dos votantes) + gols e assistências − perna de pau.
+          Mudar os pesos <strong class="font-semibold text-ink2">não muda notas já calculadas</strong>: vale para as
+          próximas apurações. Para refazer uma partida, use "Recalcular notas" no detalhe dela.
+        </p>
+        <div v-if="scoreSettings" class="mt-3 grid gap-4 sm:grid-cols-2">
+          <label v-for="field in SCORE_SETTING_FIELDS" :key="field.key" class="flex flex-col gap-1.5">
+            <span class="text-[13px] font-semibold text-ink2">{{ field.label }}</span>
+            <input
+              v-model.number="scoreSettings[field.key]"
+              type="number"
+              min="0"
+              :max="field.max"
+              :step="field.step"
+              inputmode="decimal"
+              class="field max-w-[160px]"
+              :aria-label="field.label"
+            />
+            <span class="text-[11.5px] leading-relaxed text-ink3">{{ field.hint }}</span>
+          </label>
+        </div>
+        <p v-else-if="!scoreError" class="mt-3 text-sm text-ink3">Carregando…</p>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <BaseButton :loading="scoreSaving" :disabled="!scoreSettings" @click="saveScoreSettings">Salvar pesos</BaseButton>
+          <span v-if="scoreSaved" class="text-[13px] font-semibold text-brand">Salvo!</span>
+          <span v-if="scoreError" role="alert" class="text-[13px] font-medium text-danger">{{ scoreError }}</span>
         </div>
       </Card>
 

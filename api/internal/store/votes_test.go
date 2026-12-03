@@ -223,7 +223,11 @@ func TestVoteResultsTieReturnsEveryWinnerByName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 3 || results[0].Category != "top_scorer" || results[1].Category != "worst_player" || results[2].Category != "best_goal" {
+	var categories []string
+	for _, r := range results {
+		categories = append(categories, r.Category)
+	}
+	if !slices.Equal(categories, []string{"top_scorer", "best_defender", "best_passer", "worst_player", "best_goal"}) {
 		t.Fatalf("categorias = %+v", results)
 	}
 	top := results[0]

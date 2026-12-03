@@ -101,6 +101,8 @@ func (s *Server) handleGuestVote(w http.ResponseWriter, r *http.Request) {
 		"participants":     participants,
 		"my_votes":         myVotes,
 		"voting_closes_at": match.VotingClosesAt,
+		// O próprio avulso, para a PWA escondê-lo onde não vale autovoto.
+		"voter_id": voter.UserID,
 	})
 }
 
@@ -113,11 +115,11 @@ func (s *Server) handleGuestReplaceVotes(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	votes, ok := decodeVoteSubmission(w, r)
+	votes, complete, ok := decodeVoteSubmission(w, r)
 	if !ok {
 		return
 	}
-	err := s.replaceVotes(r.Context(), match.ID, voter.UserID, votes)
+	err := s.replaceVotes(r.Context(), match.ID, voter.UserID, votes, complete)
 	if errors.Is(err, matches.ErrVotingClosed) {
 		writeError(w, http.StatusGone, err.Error())
 		return
@@ -131,7 +133,7 @@ func (s *Server) handleGuestReplaceVotes(w http.ResponseWriter, r *http.Request)
 
 // replaceVotes valida o voto completo (matches.Submission) e o grava; é o
 // mesmo caminho do membro e do avulso.
-func (s *Server) replaceVotes(ctx context.Context, matchID, voterID string, votes map[matches.Category][]string) error {
+func (s *Server) replaceVotes(ctx context.Context, matchID, voterID string, votes map[matches.Category][]string, complete bool) error {
 	match, err := s.store.MatchByID(ctx, matchID)
 	if err != nil {
 		return err
@@ -145,6 +147,7 @@ func (s *Server) replaceVotes(ctx context.Context, matchID, voterID string, vote
 		VoterID:      voterID,
 		Votes:        votes,
 		Participants: participants,
+		Complete:     complete,
 	}
 	if err := submission.Validate(); err != nil {
 		return err

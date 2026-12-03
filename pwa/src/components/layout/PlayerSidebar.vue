@@ -15,6 +15,7 @@ const items = [
   { name: 'match', label: 'Partida', to: '/partida', icon: 'ball' },
   { name: 'payments', label: 'Pagamentos', to: '/pagamentos', icon: 'pix' },
   { name: 'history', label: 'Histórico', to: '/historico', icon: 'clock' },
+  { name: 'ranking', label: 'Ranking', to: '/ranking', icon: 'trophy' },
 ]
 
 function isActive(name: string): boolean {

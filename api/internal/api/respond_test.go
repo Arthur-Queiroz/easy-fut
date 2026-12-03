@@ -21,11 +21,19 @@ func TestWriteStoreErrorVotingContract(t *testing.T) {
 		status int
 	}{
 		{matches.ErrInvalidCategory, http.StatusBadRequest},
-		{matches.ErrSelfWorstVote, http.StatusBadRequest},
+		{matches.ErrSelfVote, http.StatusBadRequest},
 		{matches.ErrNotParticipant, http.StatusForbidden},
 		{matches.ErrVotingClosed, http.StatusConflict},
 		{matches.ErrDuplicateVote, http.StatusConflict},
 		{matches.ErrVoteLimit, http.StatusConflict},
+		{matches.ErrIncompleteBallot, http.StatusBadRequest},
+		{matches.IncompleteBallotError(matches.BestPasser), http.StatusBadRequest},
+		{matches.ErrGoalsNotEditable, http.StatusConflict},
+		{matches.ErrGoalScorer, http.StatusBadRequest},
+		{matches.ErrGoalAssist, http.StatusBadRequest},
+		{matches.ErrGoalAssistIsSelf, http.StatusBadRequest},
+		{matches.ErrGoalAssistOtherTeam, http.StatusBadRequest},
+		{matches.ErrInvalidScoreWeights, http.StatusBadRequest},
 	}
 	for _, tc := range cases {
 		rec := httptest.NewRecorder()

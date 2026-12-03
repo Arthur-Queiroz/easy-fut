@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, errorMessage } from '../api/client'
 import type { MemberProfile, ProfilePreviewPerson } from '../api/types'
 import { formatMonthYearShort } from '../lib/format'
+import PlayerStatsSummary from './PlayerStatsSummary.vue'
 import Avatar from './ui/Avatar.vue'
 import Modal from './ui/Modal.vue'
 
@@ -60,20 +61,7 @@ watch(() => props.person, async (person) => {
       </div>
       <p v-if="loading" role="status" class="mt-5 text-sm text-ink3">Carregando perfil…</p>
       <p v-else-if="error" role="alert" class="mt-5 text-sm text-danger">{{ error }}</p>
-      <div v-else-if="profile" class="mt-6 grid w-full grid-cols-3 gap-2">
-        <div class="rounded-xl border border-border bg-surface2 px-1 py-4">
-          <div class="font-condensed text-[30px] font-bold leading-none">{{ profile.stats.matches_played }}</div>
-          <div class="mt-1 text-[10px] font-semibold tracking-wide text-ink3">PARTIDAS</div>
-        </div>
-        <div class="rounded-xl border border-border bg-surface2 px-1 py-4">
-          <div class="font-condensed text-[30px] font-bold leading-none text-brand">{{ profile.stats.top_scorer_count }}</div>
-          <div class="mt-1 text-[10px] font-semibold tracking-wide text-ink3">ARTILHEIRO</div>
-        </div>
-        <div class="rounded-xl border border-border bg-surface2 px-1 py-4">
-          <div class="font-condensed text-[30px] font-bold leading-none text-warn">{{ profile.stats.worst_count }}</div>
-          <div class="mt-1 text-[10px] font-semibold tracking-wide text-ink3">PERNA DE PAU</div>
-        </div>
-      </div>
+      <PlayerStatsSummary v-else-if="profile" :stats="profile.stats" awards class="mt-6 w-full" />
       <p v-else-if="person.kind === 'guest'" class="mt-5 text-sm text-ink3">Participou como avulso nesta partida.</p>
     </div>
   </Modal>

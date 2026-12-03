@@ -21,8 +21,24 @@ export type UserKind = 'member' | 'guest'
 
 export interface UserStats {
   matches_played: number
-  top_scorer_count: number
+  top_scorer_count: number // = mvp_count, mantido por compatibilidade
   worst_count: number
+  // Score de jogadores (2026-12-03). Opcionais: o perfil público de outro
+  // membro e respostas antigas podem não trazê-los.
+  mvp_count?: number
+  best_defender_count?: number
+  best_passer_count?: number
+  goal_leader_count?: number
+  goals?: number
+  assists?: number
+  avg_score?: number | null // null sem nenhuma nota
+  recent_scores?: RecentScore[] // últimas 5, mais recente primeiro
+}
+
+export interface RecentScore {
+  match_id: string
+  match_date: string
+  score: number
 }
 
 export interface MemberProfile {
@@ -86,6 +102,7 @@ export interface Match {
   no_response_count: number
   media_count: number
   results?: VoteResult[]
+  goal_leaders?: GoalLeader[] // só em partidas finished de GET /matches
   // Participação avulsa: venda por partida, com preço e total congelados ao abrir.
   guest_sale_open: boolean
   guest_slots: number
@@ -174,7 +191,22 @@ export interface ChargeBatch {
   created_at: string
 }
 
-export type VoteCategory = 'top_scorer' | 'worst_player' | 'best_goal'
+// top_scorer é o MVP votado (chave mantida por compatibilidade); o
+// artilheiro (mais gols) é calculado a partir dos gols, não é categoria.
+export type VoteCategory = 'top_scorer' | 'best_defender' | 'best_passer' | 'worst_player' | 'best_goal'
+
+/** `GET /vote-categories`, na ordem da cédula. */
+export interface VoteCategoryInfo {
+  key: VoteCategory
+  label: string
+  title: string
+  polarity: 'positive' | 'negative'
+  min_votes: number
+  max_votes: number
+  allow_self: boolean
+  scored: boolean
+  order: number
+}
 
 export interface VoteResult {
   category: VoteCategory
@@ -271,4 +303,140 @@ export interface PushBroadcast {
   sent: number
   pending: number
   failed: number
+}
+
+// --- Gols e assistências ---
+
+export interface GoalLeader {
+  user_id: string
+  name: string
+  goals: number
+}
+
+export interface Goal {
+  id: string
+  scorer_id: string
+  scorer_name: string
+  assist_id: string | null
+  assist_name: string // '' sem assistência
+  replay_ref: string
+  created_at: string
+}
+
+export interface PlayerGoalSummary {
+  user_id: string
+  name: string
+  avatar_color: string
+  avatar_url?: string
+  goals: number
+  assists: number
+}
+
+/** `GET /matches/{id}/goals`. */
+export interface MatchGoals {
+  goals: Goal[]
+  players: PlayerGoalSummary[]
+  goal_leaders: string[] // user_ids do(s) artilheiro(s)
+  stats_confirmed_at: string | null
+}
+
+export interface GoalInput {
+  scorer_id: string
+  assist_id: string | null
+  replay_ref: string
+}
+
+// --- Notas ---
+
+export interface ScoreCategoryBreakdown {
+  votes: number
+  voters: number
+  share: number
+  points: number
+}
+
+export interface ScoreCountBreakdown {
+  count: number
+  points: number
+  capped: boolean
+}
+
+export interface ScoreBreakdown {
+  base: number
+  raw: number
+  voters: number
+  categories: Partial<Record<VoteCategory, ScoreCategoryBreakdown>>
+  mvp_bonus: number
+  goals: ScoreCountBreakdown
+  assists: ScoreCountBreakdown
+  worst_capped: boolean
+}
+
+export interface PlayerScore {
+  user_id: string
+  name: string
+  avatar_color: string
+  avatar_url?: string
+  score: number
+  breakdown: ScoreBreakdown
+}
+
+/** `GET /matches/{id}/scores`. */
+export interface MatchScores {
+  available: boolean
+  reason: '' | 'legacy' | 'not_finished'
+  provisional: boolean
+  scores: PlayerScore[]
+}
+
+/** `GET`/`PUT /admin/score-settings`. */
+export interface ScoreSettings {
+  base: number
+  mvp_weight: number
+  mvp_bonus: number
+  defender_weight: number
+  passer_weight: number
+  goal_points: number
+  goal_cap: number
+  assist_points: number
+  assist_cap: number
+  worst_per_vote: number
+  worst_cap: number
+  ranking_min_pct: number
+}
+
+// --- Ranking ---
+
+export type RankingPeriod = 'month' | 'season' | 'all'
+
+export interface RankingTitles {
+  top_scorer: number // MVP
+  best_defender: number
+  best_passer: number
+  worst_player: number
+  best_goal: number
+  goal_leader: number // artilheiro
+}
+
+export interface RankingPlayer {
+  position?: number // ausente em below_min
+  user_id: string
+  name: string
+  avatar_color: string
+  avatar_url?: string
+  avg_score: number
+  matches: number
+  goals: number
+  assists: number
+  titles: RankingTitles
+}
+
+/** `GET /rankings`. */
+export interface Ranking {
+  period: RankingPeriod
+  label: string
+  total_matches: number
+  min_matches: number
+  players: RankingPlayer[]
+  below_min: RankingPlayer[]
 }

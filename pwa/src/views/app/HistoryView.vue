@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../api/client'
 import type { Match, VoteResult } from '../../api/types'
 import { dayOfMonth, monthShort } from '../../lib/format'
+import { categoryStyle, VOTE_CATEGORY_DEFS, VOTE_CATEGORY_SHORT } from '../../lib/voteCategories'
 import MobileShell from '../../components/layout/MobileShell.vue'
 import NavIcon from '../../components/layout/NavIcon.vue'
 import Card from '../../components/ui/Card.vue'
@@ -65,6 +66,33 @@ function winners(match: Match, category: string): string {
   const result = match.results?.find((r: VoteResult) => r.category === category)
   if (!result || result.winners.length === 0) return ''
   return result.winners.map((w) => w.name.split(' ')[0]).join(', ')
+}
+
+// Destaques da partida encerrada: vencedores das categorias que entram na
+// nota (MVP, defensor, passes, perna de pau) + artilheiro (mais gols).
+const SCORED_CATEGORIES = VOTE_CATEGORY_DEFS.filter((c) => c.scored)
+
+interface Highlight {
+  key: string
+  text: string
+  cls: string
+  emoji: string
+}
+
+function highlights(match: Match): Highlight[] {
+  const chips: Highlight[] = []
+  for (const c of SCORED_CATEGORIES) {
+    const names = winners(match, c.key)
+    if (!names) continue
+    const style = categoryStyle(c.key)
+    chips.push({ key: c.key, text: `${VOTE_CATEGORY_SHORT[c.key]} · ${names}`, cls: `${style.soft} ${style.text}`, emoji: style.emoji })
+  }
+  const leaders = match.goal_leaders ?? []
+  if (leaders.length) {
+    const names = leaders.map((l) => l.name.split(' ')[0]).join(', ')
+    chips.push({ key: 'goal_leader', text: `Artilheiro · ${names} (${leaders[0].goals})`, cls: 'bg-surface2 text-ink', emoji: '⚽' })
+  }
+  return chips
 }
 
 function statusBadge(match: Match) {
@@ -169,19 +197,16 @@ function statusBadge(match: Match) {
                   {{ statusBadge(match).label }}
                 </span>
               </div>
-              <div v-if="match.status === 'finished' && (winners(match, 'top_scorer') || winners(match, 'worst_player'))" class="mt-[11px] flex flex-wrap gap-2 lg:mt-4">
+              <div v-if="match.status === 'finished' && highlights(match).length" class="mt-[11px] flex flex-wrap gap-2 lg:mt-4" data-test="highlights">
                 <span
-                  v-if="winners(match, 'top_scorer')"
-                  class="inline-flex items-center gap-1.5 rounded-[9px] bg-brandSoft px-[11px] py-[5px] text-xs font-semibold text-brand lg:text-[13px]"
+                  v-for="chip in highlights(match)"
+                  :key="chip.key"
+                  class="inline-flex items-center gap-1.5 rounded-[9px] px-[11px] py-[5px] text-xs font-semibold lg:text-[13px]"
+                  :class="chip.cls"
                 >
-                  <NavIcon name="trophy" :size="13" />
-                  Artilheiro · {{ winners(match, 'top_scorer') }}
-                </span>
-                <span
-                  v-if="winners(match, 'worst_player')"
-                  class="inline-flex items-center gap-1.5 rounded-[9px] bg-warnBg px-[11px] py-[5px] text-xs font-semibold text-warn lg:text-[13px]"
-                >
-                  🥴 Perna de pau · {{ winners(match, 'worst_player') }}
+                  <NavIcon v-if="chip.key === 'top_scorer'" name="trophy" :size="13" />
+                  <span v-else aria-hidden="true">{{ chip.emoji }}</span>
+                  {{ chip.text }}
                 </span>
               </div>
               <div v-else-if="match.status === 'voting'" class="mt-[11px]">

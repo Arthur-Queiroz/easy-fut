@@ -3,6 +3,7 @@
 import type { Match, VoteCategory } from '../api/types'
 import { formatDMY } from './format'
 import { normalizeSearch } from './search'
+import { VOTE_CATEGORY_DEFS, VOTE_CATEGORY_KEYS } from './voteCategories'
 
 export { normalizeSearch }
 
@@ -41,16 +42,23 @@ export interface ParticipationItem {
   participants: number
 }
 
-export const VOTE_CATEGORIES: VoteCategory[] = ['top_scorer', 'worst_player', 'best_goal']
+// Ordem da cédula (spec do score, §7.1). top_scorer é o MVP votado; o
+// artilheiro (mais gols) não é categoria de voto.
+export const VOTE_CATEGORIES: VoteCategory[] = VOTE_CATEGORY_KEYS
 
 export const VOTE_CATEGORY_LABELS: Record<VoteCategory, string> = {
-  top_scorer: 'Artilheiro',
+  top_scorer: 'MVP',
+  best_defender: 'Melhor defensor',
+  best_passer: 'Melhores passes',
   worst_player: 'Perna de pau',
   best_goal: 'Melhor gol',
 }
 
-// Mesmo limite de matches.MaxVotesPerCategory na API.
+// Mesmo limite de matches.MaxVotesPerCategory na API (o melhor gol aceita 1).
 export const MAX_VOTES_PER_CATEGORY = 2
+
+/** Máximo de votos numa cédula: soma dos limites das categorias (2+2+2+2+1). */
+export const MAX_VOTES_PER_BALLOT = VOTE_CATEGORY_DEFS.reduce((sum, c) => sum + c.max_votes, 0)
 
 export interface CandidateBar {
   id: string
@@ -111,7 +119,7 @@ export interface PlayerSummary {
 }
 
 export function playerSummary(flat: FlatVote[], playerId: string): PlayerSummary {
-  const empty = () => ({ top_scorer: [], worst_player: [], best_goal: [] }) as Record<VoteCategory, FlatVote[]>
+  const empty = () => Object.fromEntries(VOTE_CATEGORIES.map((c) => [c, []])) as unknown as Record<VoteCategory, FlatVote[]>
   const summary = { given: empty(), received: empty() }
   for (const v of flat) {
     if (v.voter_id === playerId) summary.given[v.category]?.push(v)

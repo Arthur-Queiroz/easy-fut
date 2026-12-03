@@ -87,8 +87,12 @@ Estados (`matches.status`):
 
 Código: `api/internal/matches/voting.go` (`Ballot.Validate`).
 
-Categorias: `top_scorer` (artilheiro), `worst_player` (perna de pau) e
-`best_goal` (melhor gol, FUT-005).
+Categorias, na ordem de exibição (`matches.Categories`, expostas em
+`GET /vote-categories`): `top_scorer` (**MVP da partida**; a chave antiga foi
+mantida por compatibilidade), `best_defender` (melhor defensor),
+`best_passer` (melhores passes), `worst_player` (perna de pau) e `best_goal`
+(melhor gol, FUT-005). Artilheiro agora é quem fez mais gols (ver "Notas,
+gols e ranking"), não um voto.
 
 - Só vota e só recebe voto quem participou da partida (confirmou `going`).
 - Até 2 votos por categoria, em jogadores distintos — **exceto `best_goal`,
@@ -96,8 +100,12 @@ Categorias: `top_scorer` (artilheiro), `worst_player` (perna de pau) e
   O voto pode ser desfeito enquanto a votação estiver aberta. O limite vale
   também com envios simultâneos: as gravações de um eleitor numa partida são
   serializadas por lock (`lockVoter` em `store/votes.go`).
-- Vale votar em si mesmo como `top_scorer` e `best_goal`; não vale como
-  `worst_player`.
+- Só vale votar em si mesmo em `best_goal` (`Category.AllowsSelfVote`).
+- **Cédula completa:** a PWA atual envia `complete: true`; aí MVP, defensor,
+  passes e perna de pau exigem ao menos 1 voto cada (`matches.MinVotesFor`,
+  erro `400` dizendo a categoria que falta) e melhor gol é opcional. Sem
+  `complete` (PWA anterior em cache, rascunho enviado ao sair da tela) valem
+  só os limites.
 - Empate na apuração devolve mais de um vencedor. A apuração só é exposta
   depois de `finished`.
 - A PWA monta um rascunho e, ao tocar em "Enviar votos" (FUT-003), manda
@@ -105,9 +113,46 @@ Categorias: `top_scorer` (artilheiro), `worst_player` (perna de pau) e
   (`matches.Submission`); a troca é atômica. Sair da tela ou fechar o app
   com rascunho pendente faz o mesmo envio com `keepalive`. `POST` e `DELETE`
   de um voto continuam aceitos (PWA anterior).
-- A apuração cobre as 3 categorias, e o feed anuncia o vencedor de cada uma.
+- A apuração cobre as 5 categorias, e o feed anuncia o vencedor de cada uma.
 - Admin vê apuração completa, votos individuais e comparativo em
   `/admin/votos` (FUT-005).
+
+## Notas, gols e ranking
+
+Spec: `.agents/specs/design/2026-12-03-score-de-jogadores.md`. Código:
+`api/internal/matches/score.go` e `goals.go` (domínio),
+`api/internal/store/scores.go`, `goals.go` e `ranking.go`.
+
+- **Gols:** o admin lança gol a gol (`/admin/matches/{id}/goals`), com
+  assistência opcional e trecho do replay, só com a partida em `voting` ou
+  `finished` (`409` antes). Autor e assistente jogaram a partida, são
+  pessoas diferentes e, havendo times, do mesmo time (`400`). Gol contra não
+  é registrado. "Confirmar estatísticas" grava `stats_confirmed_at`; antes
+  disso a nota aparece como provisória.
+- **Artilheiro:** mais gols na partida (≥ 1; empate: todos). Conta como
+  título só com as estatísticas confirmadas; o feed anuncia na primeira
+  confirmação.
+- **Nota de 0 a 10** (uma casa, meio para cima, em frações exatas):
+  base 5,0 + 3,0 × fração de votos de MVP + 1,0 para o mais votado de MVP
+  (empate: todos) + 1,5 × fração em defensor + 1,5 × fração em passes +
+  0,5 por gol (teto 2,0) + 0,3 por assistência (teto 1,2) − 1,0 por voto de
+  perna de pau (teto 4,0), limitada a 0–10. Fração = votos recebidos ÷
+  eleitores da partida (quem votou em alguma categoria da nota), sem contar
+  o próprio jogador se ele votou. Melhor gol não entra na nota.
+- Pesos em `settings` (`score_*` e `ranking_min_pct`), editados em
+  `/admin/score-settings`; inválidos no banco valem como os padrões.
+- A nota é gravada por partida (`match_player_scores`, com o detalhamento e
+  a versão da fórmula) ao finalizar a votação (admin ou cron), ao mexer nos
+  gols, ao confirmar as estatísticas e em "Recalcular notas". Mudar os pesos
+  não reescreve notas já gravadas. Só aparece com a partida `finished`.
+- Partidas anteriores às notas (`scoring_enabled = false`, gravado na
+  migration 020 para as partidas em `voting`, `finished` e `cancelled`) não
+  têm nota nem entram no ranking.
+- **Ranking** (`/rankings?period=month|season|all`): média das notas dos
+  membros (avulsos têm nota na partida, mas ficam fora) nas partidas com
+  nota do período. Mínimo de partidas = `ranking_min_pct` (padrão 50%) das
+  partidas do período, arredondado para cima. Desempate: mais partidas, mais
+  títulos de MVP, nome.
 
 ## Cobranças
 
@@ -258,6 +303,13 @@ Tabela `settings` (chave/valor). Editadas em `/admin/configuracoes`:
 - `guest_price_cents`: preço base da vaga avulsa em centavos (padrão 2500),
   validado de 100 a 100000 e congelado na partida ao abrir a venda. Valor
   inválido no banco vale como 2500.
+
+Pesos da nota (seção "Pesos da nota" em `/admin/configuracoes`, via
+`/admin/score-settings`): `score_base`, `score_mvp_weight`,
+`score_mvp_bonus`, `score_defender_weight`, `score_passer_weight`,
+`score_goal_points`, `score_goal_cap`, `score_assist_points`,
+`score_assist_cap`, `score_worst_per_vote`, `score_worst_cap` e
+`ranking_min_pct`.
 
 Fora da tela: `voting_open_delay_min` (padrão 0, minutos após o fim para a
 abertura automática da votação), `overdue_template` (lembrete automático de

@@ -35,8 +35,12 @@ func TestBallotValidate(t *testing.T) {
 		{"votação encerrada", func(b *Ballot) { b.MatchStatus = StatusFinished }, ErrVotingClosed},
 		{"eleitor não jogou", func(b *Ballot) { b.VoterPlayed = false }, ErrNotParticipant},
 		{"candidato não jogou", func(b *Ballot) { b.CandidatePlayed = false }, ErrNotParticipant},
-		{"perna de pau em si mesmo", func(b *Ballot) { b.Category, b.CandidateID = WorstPlayer, ana }, ErrSelfWorstVote},
-		{"artilheiro em si mesmo vale", func(b *Ballot) { b.CandidateID = ana }, nil},
+		{"perna de pau em si mesmo", func(b *Ballot) { b.Category, b.CandidateID = WorstPlayer, ana }, ErrSelfVote},
+		{"MVP em si mesmo", func(b *Ballot) { b.CandidateID = ana }, ErrSelfVote},
+		{"melhor defensor em si mesmo", func(b *Ballot) { b.Category, b.CandidateID = BestDefender, ana }, ErrSelfVote},
+		{"melhores passes em si mesmo", func(b *Ballot) { b.Category, b.CandidateID = BestPasser, ana }, ErrSelfVote},
+		{"melhor defensor: segundo voto vale", func(b *Ballot) { b.Category, b.PreviousVotes = BestDefender, []string{cai} }, nil},
+		{"melhores passes: terceiro voto", func(b *Ballot) { b.Category, b.PreviousVotes = BestPasser, []string{cai, dav} }, ErrVoteLimit},
 		{"melhor gol em si mesmo vale", func(b *Ballot) { b.Category, b.CandidateID = BestGoal, ana }, nil},
 		{"melhor gol: segundo voto é bloqueado", func(b *Ballot) { b.Category, b.PreviousVotes = BestGoal, []string{cai} }, ErrVoteLimit},
 		{"melhor gol: terceiro voto também", func(b *Ballot) { b.Category, b.PreviousVotes = BestGoal, []string{cai, dav} }, ErrVoteLimit},
@@ -59,7 +63,7 @@ func TestBallotValidate(t *testing.T) {
 }
 
 func TestParseCategory(t *testing.T) {
-	for _, raw := range []string{"top_scorer", "worst_player", "best_goal"} {
+	for _, raw := range []string{"top_scorer", "best_defender", "best_passer", "worst_player", "best_goal"} {
 		got, err := ParseCategory(raw)
 		if err != nil || string(got) != raw {
 			t.Errorf("ParseCategory(%q) = %q, %v", raw, got, err)
@@ -95,9 +99,11 @@ func TestResultsVisible(t *testing.T) {
 
 func TestWinnerAnnouncement(t *testing.T) {
 	cases := map[Category]string{
-		TopScorer:   "Bia foi eleito artilheiro da partida",
-		WorstPlayer: "Bia foi eleito perna de pau da partida",
-		BestGoal:    "Bia foi eleito melhor gol da partida",
+		TopScorer:    "Bia foi eleito MVP da partida",
+		BestDefender: "Bia foi eleito melhor defensor da partida",
+		BestPasser:   "Bia foi eleito melhor passador da partida",
+		WorstPlayer:  "Bia foi eleito perna de pau da partida",
+		BestGoal:     "Bia foi eleito melhor gol da partida",
 	}
 	for category, want := range cases {
 		if got := WinnerAnnouncement(category, "Bia"); got != want {
@@ -134,7 +140,8 @@ func TestSubmissionValidate(t *testing.T) {
 		{"candidato não jogou", func(s *Submission) { s.Participants = []string{ana, bia, dav} }, ErrNotParticipant},
 		{"três na mesma categoria", func(s *Submission) { s.Votes[BestGoal] = []string{bia, cai, dav} }, ErrVoteLimit},
 		{"mesmo jogador duas vezes", func(s *Submission) { s.Votes[TopScorer] = []string{bia, bia} }, ErrDuplicateVote},
-		{"perna de pau em si mesmo", func(s *Submission) { s.Votes[WorstPlayer] = []string{ana} }, ErrSelfWorstVote},
+		{"perna de pau em si mesmo", func(s *Submission) { s.Votes[WorstPlayer] = []string{ana} }, ErrSelfVote},
+		{"parcial sem complete continua valendo", func(s *Submission) { delete(s.Votes, WorstPlayer) }, nil},
 		{"melhor gol: 2 candidatos bloqueado", func(s *Submission) { s.Votes[BestGoal] = []string{bia, cai} }, ErrVoteLimit},
 		{"melhor gol: 1 candidato vale", func(s *Submission) { s.Votes[BestGoal] = []string{bia} }, nil},
 	}
@@ -146,5 +153,82 @@ func TestSubmissionValidate(t *testing.T) {
 				t.Fatalf("Validate() = %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+// completeSubmission é a cédula completa da PWA atual.
+func completeSubmission() Submission {
+	return Submission{
+		MatchStatus:  StatusVoting,
+		VoterID:      ana,
+		Participants: []string{ana, bia, cai, dav},
+		Complete:     true,
+		Votes: map[Category][]string{
+			TopScorer:    {bia, cai},
+			BestDefender: {cai},
+			BestPasser:   {bia},
+			WorstPlayer:  {dav},
+			BestGoal:     {},
+		},
+	}
+}
+
+func TestSubmissionComplete(t *testing.T) {
+	cases := []struct {
+		name   string
+		change func(*Submission)
+		want   error
+	}{
+		{"cédula completa", func(*Submission) {}, nil},
+		{"melhor gol é opcional", func(s *Submission) { delete(s.Votes, BestGoal) }, nil},
+		{"melhor gol com 1 voto, inclusive em si mesmo", func(s *Submission) { s.Votes[BestGoal] = []string{ana} }, nil},
+		{"falta melhores passes", func(s *Submission) { delete(s.Votes, BestPasser) }, ErrIncompleteBallot},
+		{"perna de pau vazio", func(s *Submission) { s.Votes[WorstPlayer] = nil }, ErrIncompleteBallot},
+		{"MVP vazio", func(s *Submission) { s.Votes[TopScorer] = []string{} }, ErrIncompleteBallot},
+		// Erro de regra do voto vem antes do de cédula incompleta.
+		{"autovoto antes de incompleta", func(s *Submission) {
+			s.Votes[TopScorer] = []string{ana}
+			delete(s.Votes, BestPasser)
+		}, ErrSelfVote},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := completeSubmission()
+			tc.change(&s)
+			if err := s.Validate(); !errors.Is(err, tc.want) {
+				t.Fatalf("Validate() = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestIncompleteBallotErrorNamesCategory(t *testing.T) {
+	err := IncompleteBallotError(BestPasser)
+	want := "escolha ao menos 1 jogador em cada categoria (falta Melhores passes)"
+	if !errors.Is(err, ErrIncompleteBallot) || err.Error() != want {
+		t.Errorf("err = %q", err)
+	}
+}
+
+func TestCategoryInfos(t *testing.T) {
+	infos := CategoryInfos()
+	want := []Category{TopScorer, BestDefender, BestPasser, WorstPlayer, BestGoal}
+	if len(infos) != len(want) {
+		t.Fatalf("infos = %+v", infos)
+	}
+	for i := range want {
+		if infos[i].Key != want[i] || infos[i].Order != i+1 {
+			t.Fatalf("infos[%d] = %+v", i, infos[i])
+		}
+	}
+	mvp, worst, goal := infos[0], infos[3], infos[4]
+	if mvp.Label != "MVP da partida" || mvp.MinVotes != 1 || mvp.MaxVotes != 2 || mvp.AllowSelf || !mvp.Scored {
+		t.Errorf("MVP = %+v", mvp)
+	}
+	if goal.MinVotes != 0 || goal.MaxVotes != 1 || !goal.AllowSelf || goal.Scored {
+		t.Errorf("melhor gol = %+v", goal)
+	}
+	if worst.Polarity != "negative" {
+		t.Errorf("perna de pau = %+v", worst)
 	}
 }

@@ -56,11 +56,15 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, billing.ErrInvalidFeeRate):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, matches.ErrInvalidCategory), errors.Is(err, matches.ErrSelfWorstVote):
+	case errors.Is(err, matches.ErrInvalidCategory), errors.Is(err, matches.ErrSelfVote),
+		errors.Is(err, matches.ErrIncompleteBallot), errors.Is(err, matches.ErrInvalidScoreWeights),
+		errors.Is(err, matches.ErrGoalScorer), errors.Is(err, matches.ErrGoalAssist),
+		errors.Is(err, matches.ErrGoalAssistIsSelf), errors.Is(err, matches.ErrGoalAssistOtherTeam):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, matches.ErrNotParticipant):
 		writeError(w, http.StatusForbidden, err.Error())
-	case errors.Is(err, matches.ErrVotingClosed), errors.Is(err, matches.ErrDuplicateVote), errors.Is(err, matches.ErrVoteLimit):
+	case errors.Is(err, matches.ErrVotingClosed), errors.Is(err, matches.ErrDuplicateVote), errors.Is(err, matches.ErrVoteLimit),
+		errors.Is(err, matches.ErrGoalsNotEditable):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, guests.ErrSoldOut), errors.Is(err, guests.ErrSaleClosed),
 		errors.Is(err, guests.ErrPhoneAlreadyBooked), errors.Is(err, guests.ErrInvalidTransition),

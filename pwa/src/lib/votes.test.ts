@@ -91,3 +91,13 @@ describe('busca de partida', () => {
     expect(normalizeSearch('  Votação  ABERTA ')).toBe('votacao aberta')
   })
 })
+
+describe('categorias do score', () => {
+  it('5 categorias na ordem da cédula, com MVP no lugar de artilheiro', async () => {
+    const { VOTE_CATEGORIES, VOTE_CATEGORY_LABELS, MAX_VOTES_PER_BALLOT } = await import('./votes')
+    expect(VOTE_CATEGORIES).toEqual(['top_scorer', 'best_defender', 'best_passer', 'worst_player', 'best_goal'])
+    expect(VOTE_CATEGORY_LABELS.top_scorer).toBe('MVP')
+    expect(MAX_VOTES_PER_BALLOT).toBe(9)
+    expect(Object.keys(playerSummary([], 'x').given)).toEqual(VOTE_CATEGORIES)
+  })
+})
