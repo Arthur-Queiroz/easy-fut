@@ -26,6 +26,7 @@ const paths: Record<string, string[]> = {
   download: ['M12 4v10m0 0l-4-4m4 4l4-4M4 19h16'],
   ticket: ['M4 7.5A1.5 1.5 0 015.5 6h13A1.5 1.5 0 0120 7.5v2a2.5 2.5 0 000 5v2a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 16.5v-2a2.5 2.5 0 000-5z', 'M14.5 6v2M14.5 11v2M14.5 16v2'],
   wallet: ['M4 7.5A2.5 2.5 0 016.5 5H17v2.5', 'M4 7.5V17a2 2 0 002 2h14V9.5H6A2 2 0 014 7.5z', 'M16 14.25h1.5'],
+  medal: ['M8.5 3.5l2 5M15.5 3.5l-2 5'],
   bell: ['M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15z', 'M10 20.5a2 2 0 004 0'],
 }
 </script>
@@ -44,6 +45,7 @@ const paths: Record<string, string[]> = {
     <circle v-if="name === 'user'" cx="12" cy="8.5" r="3.5" />
     <circle v-if="name === 'users'" cx="9" cy="8.5" r="3.2" />
     <circle v-if="name === 'gear'" cx="12" cy="12" r="3" />
+    <circle v-if="name === 'medal'" cx="12" cy="14.5" r="5.5" />
     <circle v-if="name === 'search'" cx="11" cy="11" r="6.5" />
     <rect v-if="name === 'pix'" x="7.05" y="7.05" width="9.9" height="9.9" rx="2.4" transform="rotate(45 12 12)" />
     <rect v-if="name === 'copy'" x="9" y="9" width="11" height="11" rx="2" />

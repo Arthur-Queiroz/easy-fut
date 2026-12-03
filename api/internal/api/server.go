@@ -99,6 +99,8 @@ func (s *Server) Handler() http.Handler {
 			r.Put("/matches/{id}/votes", s.handleReplaceVotes)
 			r.Delete("/matches/{id}/votes/{category}/{candidateId}", s.handleRemoveVote)
 			r.Get("/vote-categories", s.handleVoteCategories)
+			r.Get("/me/achievements", s.handleMyAchievements)
+			r.Post("/me/achievements/seen", s.handleAchievementsSeen)
 			r.Get("/matches/{id}/goals", s.handleListGoals)
 			r.Get("/matches/{id}/scores", s.handleMatchScores)
 			r.Get("/rankings", s.handleRankings)

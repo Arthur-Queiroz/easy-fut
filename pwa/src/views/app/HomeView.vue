@@ -229,12 +229,18 @@ const activityIcon = (kind: string) => {
           class="p-4 lg:flex lg:flex-col lg:p-6 xl:col-start-2"
           :class="currentCharge ? 'xl:row-start-2' : 'xl:row-start-1'"
         >
-          <div class="flex items-center justify-between lg:border-b lg:border-border lg:pb-4">
+          <div class="flex items-center justify-between gap-2 lg:border-b lg:border-border lg:pb-4">
             <SectionLabel class="lg:text-xs">Sua temporada</SectionLabel>
-            <router-link to="/ranking" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="home-ranking-link">
-              <NavIcon name="trophy" :size="14" />
-              Ver ranking
-            </router-link>
+            <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+              <router-link to="/conquistas" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="home-achievements-link">
+                <NavIcon name="medal" :size="14" />
+                Ver conquistas
+              </router-link>
+              <router-link to="/ranking" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="home-ranking-link">
+                <NavIcon name="trophy" :size="14" />
+                Ver ranking
+              </router-link>
+            </div>
           </div>
           <PlayerStatsSummary :stats="auth.stats" class="mt-3 lg:mt-4 xl:flex xl:flex-1 xl:flex-col xl:justify-center" />
         </Card>

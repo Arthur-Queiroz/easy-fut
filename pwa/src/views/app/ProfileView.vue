@@ -185,12 +185,18 @@ async function logout() {
 
       <!-- Estatísticas e notas -->
       <Card class="p-4">
-        <div class="mb-3 flex items-center justify-between">
+        <div class="mb-3 flex items-center justify-between gap-2">
           <SectionLabel>Suas estatísticas</SectionLabel>
-          <router-link to="/ranking" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="profile-ranking-link">
-            <NavIcon name="trophy" :size="14" />
-            Ver ranking
-          </router-link>
+          <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            <router-link to="/conquistas" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="profile-achievements-link">
+              <NavIcon name="medal" :size="14" />
+              Ver conquistas
+            </router-link>
+            <router-link to="/ranking" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="profile-ranking-link">
+              <NavIcon name="trophy" :size="14" />
+              Ver ranking
+            </router-link>
+          </div>
         </div>
         <PlayerStatsSummary :stats="auth.stats" />
         <div class="mt-4 border-t border-border pt-3" data-test="recent-scores">

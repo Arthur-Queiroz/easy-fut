@@ -19,6 +19,8 @@ type memberProfile struct {
 	Role        string          `json:"role"`
 	CreatedAt   time.Time       `json:"created_at"`
 	Stats       store.UserStats `json:"stats"`
+
+	Achievements []store.ProfileAchievement `json:"achievements"`
 }
 
 func (s *Server) handleMemberProfile(w http.ResponseWriter, r *http.Request) {
@@ -41,9 +43,14 @@ func (s *Server) handleMemberProfile(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	unlocked, err := s.store.ProfileAchievements(r.Context(), id)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, memberProfile{
 		ID: user.ID, Name: user.Name, AvatarColor: user.AvatarColor,
 		AvatarURL: user.AvatarURL, Role: user.Role, CreatedAt: user.CreatedAt,
-		Stats: stats,
+		Stats: stats, Achievements: unlocked,
 	})
 }
