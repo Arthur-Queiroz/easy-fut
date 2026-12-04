@@ -488,15 +488,14 @@ func (s *Server) handleFinishMatch(w http.ResponseWriter, r *http.Request) {
 	matchID := r.PathValue("id")
 	user := currentUser(r)
 
-	votingDays := s.store.SettingInt(r.Context(), "voting_close_days", 2)
-	closes := time.Now().AddDate(0, 0, votingDays)
+	closes := matches.NextMondayNoon(time.Now())
 
 	if err := s.store.FinishMatch(r.Context(), matchID, user.ID, closes); err != nil {
 		writeStoreError(w, err)
 		return
 	}
 	s.store.LogActivity(r.Context(), &user.ID, "match_finished",
-		fmt.Sprintf("%s encerrou a partida; votação aberta até %s", user.Name, closes.Format("02/01")))
+		fmt.Sprintf("%s encerrou a partida; votação aberta até %s", user.Name, closes.Format("02/01 às 15h04")))
 	s.scheduleGuestVoteLinks(r.Context(), matchID) // participação avulsa (fase C)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

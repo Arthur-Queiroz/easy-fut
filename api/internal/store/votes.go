@@ -144,28 +144,68 @@ func (s *Store) ReplaceVotes(ctx context.Context, matchID, voterID string, votes
 // estão aguardando encerramento manual do admin — sem isso, a votação só
 // existia se o admin clicasse em "encerrar", e os jogadores não conseguiam
 // votar. Idempotente: só toca partidas em 'closed' ou 'teams_drawn'.
-// votingClosesDays define por quantos dias a votação fica aberta a partir do
-// fim da partida.
-func (s *Store) OpenExpiredVoting(ctx context.Context, delayMin, votingClosesDays int) ([]string, error) {
-	// match_date + end_time não têm fuso; a partida acontece em America/Sao_Paulo
-	// (TZ do processo em produção). A conversão é feita com fuso fixo no SQL para
-	// isolar a comparação da TZ da sessão do PostgreSQL (Etc/UTC no container).
-	rows, err := s.pool.Query(ctx, `
-		update matches m
-		set status = 'voting',
-		    finished_at = now(),
-		    voting_closes_at = (m.match_date + m.end_time)::timestamp
-		        at time zone 'America/Sao_Paulo'
-		        + make_interval(days => $2)
-		where m.status in ('closed', 'teams_drawn')
-		  and (m.match_date + m.end_time)::timestamp
-		      at time zone 'America/Sao_Paulo' <= now() - make_interval(mins => $1)
-		returning m.id`, delayMin, votingClosesDays)
+// O prazo de encerramento da votação é sempre a próxima segunda-feira às 12h
+// (horário de São Paulo) após o fim previsto da partida.
+func (s *Store) OpenExpiredVoting(ctx context.Context, delayMin int) ([]string, error) {
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	return collectIDs(rows)
+	defer tx.Rollback(ctx)
+
+	// match_date + end_time não têm fuso; a partida acontece em America/Sao_Paulo
+	// (TZ do processo em produção). A conversão é feita com fuso fixo no SQL para
+	// isolar a comparação da TZ da sessão do PostgreSQL (Etc/UTC no container).
+	rows, err := tx.Query(ctx, `
+		select m.id, m.match_date::text, m.end_time::text
+		from matches m
+		where m.status in ('closed', 'teams_drawn')
+		  and (m.match_date + m.end_time)::timestamp
+		      at time zone 'America/Sao_Paulo' <= now() - make_interval(mins => $1)
+		for update skip locked`, delayMin)
+	if err != nil {
+		return nil, err
+	}
+	type dueMatch struct {
+		id        string
+		matchDate string
+		endTime   string
+	}
+	var due []dueMatch
+	for rows.Next() {
+		var d dueMatch
+		if err := rows.Scan(&d.id, &d.matchDate, &d.endTime); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		due = append(due, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	ids := make([]string, 0, len(due))
+	for _, d := range due {
+		endAt, err := matches.ParseMatchEndSP(d.matchDate, d.endTime)
+		if err != nil {
+			return nil, err
+		}
+		closesAt := matches.NextMondayNoon(endAt)
+		if _, err := tx.Exec(ctx, `
+			update matches
+			set status = 'voting',
+			    finished_at = now(),
+			    voting_closes_at = $2
+			where id = $1`, d.id, closesAt); err != nil {
+			return nil, err
+		}
+		ids = append(ids, d.id)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 // RemoveVote desfaz um voto do usuário (clique num jogador já selecionado).
