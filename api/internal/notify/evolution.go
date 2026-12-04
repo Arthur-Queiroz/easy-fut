@@ -23,17 +23,37 @@ func NewEvolutionSender(baseURL, apiKey string) EvolutionSender {
 	return EvolutionSender{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		apiKey:  apiKey,
-		client:  &http.Client{Timeout: 15 * time.Second},
+		client:  &http.Client{Timeout: 30 * time.Second},
 	}
 }
 
 func (s EvolutionSender) Send(phone, message string) (string, error) {
-	body, err := json.Marshal(map[string]string{"number": phone, "text": message})
+	return s.postJSON("/send/text", map[string]string{
+		"number": phone,
+		"text":   message,
+	})
+}
+
+// SendMedia envia uma imagem em base64 (com legenda) via POST /send/media.
+// recipient pode ser um número normalizado ou um JID de grupo (ex.: 120363...@g.us).
+func (s EvolutionSender) SendMedia(recipient, mediaBase64, mimeType, filename, caption string) (string, error) {
+	return s.postJSON("/send/media", map[string]string{
+		"number":    recipient,
+		"mediatype": "image",
+		"mimetype":  mimeType,
+		"media":     mediaBase64,
+		"caption":   caption,
+		"filename":  filename,
+	})
+}
+
+func (s EvolutionSender) postJSON(path string, payload map[string]string) (string, error) {
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, s.baseURL+"/send/text", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, s.baseURL+path, bytes.NewReader(body))
 	if err != nil {
 		return "", err
 	}

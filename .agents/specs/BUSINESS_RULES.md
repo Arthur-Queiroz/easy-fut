@@ -117,6 +117,32 @@ gols e ranking"), não um voto.
 - Admin vê apuração completa, votos individuais e comparativo em
   `/admin/votos` (FUT-005).
 
+## Cards comemorativos da votação
+
+Spec: `.agents/specs/design/2026-12-03-cards-premiacao-gemini.md`. Código:
+`api/internal/awards` (domínio), `api/internal/gemini` (cliente REST),
+`api/internal/store/awards.go`, `api/internal/jobs/awards.go` e
+`api/internal/api/award_handlers.go`.
+
+- Ao encerrar a votação (admin ou cron), se `GEMINI_API_KEY` estiver
+  configurada, a API enfileira em `match_award_images` 1 card por categoria
+  com vencedor (até 5 cards; categorias sem votos são puladas). Empates
+  juntam todos os vencedores da categoria no mesmo card.
+- Um worker a cada minuto gera os cards em formato retrato (`3:4`) usando
+  `GEMINI_IMAGE_MODEL` (padrão `gemini-2.5-flash-image`), enviando a foto de
+  perfil (`avatar_url`) dos vencedores como referência quando disponível (sem
+  foto, gera arte estilizada sem rosto real). Os arquivos ficam em
+  `MediaDir/awards/{matchID}/` e são servidos apenas a membros autenticados
+  (`/api/awards/files/{matchId}/{filename}`).
+- Os cards ficam na seção "Cards da Premiação" no detalhe da partida
+  (`GET /matches/{id}/awards`, somente após `finished`). O admin pode gerar ou
+  regenerar por categoria ou para a partida toda (`POST /admin/matches/{id}/awards/generate`),
+  além de disparar/reenviar manualmente no WhatsApp.
+- Quando `awards_whatsapp_group_jid` (`...@g.us`) e `awards_whatsapp_auto_send`
+  estão ativos, o worker envia cada card pronto com legenda em PT-BR para o
+  grupo via Evolution Go (`POST /send/media`). Regenerações manuais não
+  disparam envio automático para evitar spam no grupo.
+
 ## Notas, gols e ranking
 
 Spec: `.agents/specs/design/2026-12-03-score-de-jogadores.md`. Código:
@@ -328,7 +354,10 @@ Tabela `settings` (chave/valor). Editadas em `/admin/configuracoes`:
   validada de 0 a 19,99%; 0 desliga o repasse;
 - `guest_price_cents`: preço base da vaga avulsa em centavos (padrão 2500),
   validado de 100 a 100000 e congelado na partida ao abrir a venda. Valor
-  inválido no banco vale como 2500.
+  inválido no banco vale como 2500;
+- `awards_whatsapp_group_jid` (JID do grupo terminando em `@g.us` ou vazio),
+  `awards_whatsapp_auto_send` (`true`/`false`) e `awards_prompt_extra` (até
+  400 caracteres) para os cards comemorativos da votação.
 
 Pesos da nota (seção "Pesos da nota" em `/admin/configuracoes`, via
 `/admin/score-settings`): `score_base`, `score_mvp_weight`,

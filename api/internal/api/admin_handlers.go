@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"futdarapaziada/api/internal/awards"
 	"futdarapaziada/api/internal/billing"
 	"futdarapaziada/api/internal/guests"
 	"futdarapaziada/api/internal/notify"
@@ -216,6 +217,8 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	settings["gemini_configured"] = strconv.FormatBool(s.cfg.GeminiAPIKey != "")
+	settings["gemini_image_model"] = s.cfg.GeminiImageModel
 	writeJSON(w, http.StatusOK, settings)
 }
 
@@ -231,6 +234,24 @@ func validateSettings(settings map[string]string) error {
 			return err
 		}
 	}
+	if raw, ok := settings["awards_whatsapp_group_jid"]; ok {
+		normalized, err := awards.ValidateGroupJID(raw)
+		if err != nil {
+			return err
+		}
+		settings["awards_whatsapp_group_jid"] = normalized
+	}
+	if raw, ok := settings["awards_prompt_extra"]; ok {
+		if err := awards.ValidatePromptExtra(raw); err != nil {
+			return err
+		}
+		settings["awards_prompt_extra"] = strings.TrimSpace(raw)
+	}
+	if raw, ok := settings["awards_whatsapp_auto_send"]; ok {
+		if raw != "true" && raw != "false" {
+			settings["awards_whatsapp_auto_send"] = "false"
+		}
+	}
 	return nil
 }
 
@@ -239,6 +260,8 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
+	delete(body, "gemini_configured")
+	delete(body, "gemini_image_model")
 	if err := validateSettings(body); err != nil {
 		writeStoreError(w, err)
 		return
@@ -254,6 +277,8 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	settings["gemini_configured"] = strconv.FormatBool(s.cfg.GeminiAPIKey != "")
+	settings["gemini_image_model"] = s.cfg.GeminiImageModel
 	writeJSON(w, http.StatusOK, settings)
 }
 

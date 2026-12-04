@@ -510,6 +510,7 @@ func (s *Server) handleCloseVoting(w http.ResponseWriter, r *http.Request) {
 	s.logVoteWinners(r, matchID)
 	s.recomputeScores(r, matchID)
 	s.store.SyncAchievementsAndLog(r.Context())
+	s.enqueueAwardsOnVotingClose(r, matchID)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

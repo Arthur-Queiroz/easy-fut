@@ -74,3 +74,32 @@ func TestExtractMessageID(t *testing.T) {
 		})
 	}
 }
+
+func TestEvolutionSenderSendMedia(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/send/media" {
+			t.Errorf("request inesperado: %s %s", r.Method, r.URL.Path)
+		}
+		if got := r.Header.Get("apikey"); got != "token-da-instancia" {
+			t.Errorf("apikey = %q", got)
+		}
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		if body["number"] != "120363123456789012@g.us" || body["mediatype"] != "image" || body["mimetype"] != "image/png" || body["media"] != "AQID" || body["caption"] != "MVP" || body["filename"] != "mvp.png" {
+			t.Errorf("body inesperado: %v", body)
+		}
+		_, _ = w.Write([]byte(`{"Id":"MEDIA456"}`))
+	}))
+	defer server.Close()
+
+	sender := NewEvolutionSender(server.URL, "token-da-instancia")
+	id, err := sender.SendMedia("120363123456789012@g.us", "AQID", "image/png", "mvp.png", "MVP")
+	if err != nil {
+		t.Fatalf("SendMedia: %v", err)
+	}
+	if id != "MEDIA456" {
+		t.Fatalf("id = %q; esperado MEDIA456", id)
+	}
+}

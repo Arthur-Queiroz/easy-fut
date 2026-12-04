@@ -22,6 +22,15 @@ const pixFeeBps = computed(() => feePercentToBasisPoints(pixFeeInput.value))
 // A API guarda guest_price_cents (2500) e valida de 100 a 100000; o admin edita em reais (25,00).
 const guestPriceInput = ref('')
 
+const geminiConfigured = computed(() => settings.value.gemini_configured === 'true')
+const geminiModel = computed(() => settings.value.gemini_image_model || 'gemini-2.5-flash-image')
+const awardsAutoSend = computed({
+  get: () => settings.value.awards_whatsapp_auto_send !== 'false',
+  set: (v: boolean) => {
+    settings.value.awards_whatsapp_auto_send = v ? 'true' : 'false'
+  },
+})
+
 // Ficam aqui e não no template porque as chaves duplas colidem com a
 // interpolação do Vue.
 const templateVars = ['{{nome}}', '{{mes_referencia}}', '{{valor}}', '{{data_vencimento}}', '{{codigo_pix}}']
@@ -159,6 +168,56 @@ async function save() {
             <span class="text-[13px] font-semibold text-ink2">Validade padrão do convite (dias)</span>
             <input v-model="settings.invite_valid_days" type="number" min="1" class="field" />
             <span class="text-[11.5px] text-ink3">Pode ser alterada na hora de gerar cada convite.</span>
+          </label>
+        </div>
+      </Card>
+
+      <Card class="px-5 py-[18px]" data-test="awards-settings">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <SectionLabel>Cards da Premiação (Gemini + WhatsApp)</SectionLabel>
+          <span
+            class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            :class="geminiConfigured ? 'bg-brandSoft text-brand' : 'bg-dangerBg text-danger'"
+          >
+            {{ geminiConfigured ? `Gemini ativo · ${geminiModel}` : 'GEMINI_API_KEY ausente no servidor' }}
+          </span>
+        </div>
+        <div class="mt-3 flex flex-col gap-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[13px] font-semibold text-ink2">ID do grupo do WhatsApp (JID)</span>
+            <input
+              v-model="settings.awards_whatsapp_group_jid"
+              type="text"
+              placeholder="120363123456789012@g.us"
+              class="field max-w-md font-mono text-[13px]"
+              aria-label="ID do grupo do WhatsApp"
+            />
+            <span class="text-[11.5px] leading-relaxed text-ink3">
+              Grupo onde os cards gerados serão enviados via Evolution Go (termina com <code>@g.us</code>). Deixe vazio
+              para apenas salvar os cards no app sem enviar no WhatsApp.
+            </span>
+          </label>
+          <label class="flex items-start gap-2.5">
+            <input v-model="awardsAutoSend" type="checkbox" class="mt-0.5 h-4 w-4 accent-brand" />
+            <span class="text-[13px] leading-snug text-ink2">
+              Enviar automaticamente no grupo do WhatsApp ao encerrar a votação
+              <span class="block text-[11.5px] text-ink3">
+                Regenerações manuais pelo admin nunca enviam automaticamente — você pode aprovar e enviar depois.
+              </span>
+            </span>
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[13px] font-semibold text-ink2">Instruções extras de estilo (opcional)</span>
+            <textarea
+              v-model="settings.awards_prompt_extra"
+              rows="3"
+              maxlength="400"
+              placeholder="Ex.: Uniforme verde e branco, referências à nossa pelada de quinta-feira..."
+              class="field h-auto py-2.5"
+            />
+            <span class="text-[11.5px] text-ink3">
+              Até 400 caracteres. Adicionado ao prompt do Gemini em todas as categorias.
+            </span>
           </label>
         </div>
       </Card>
