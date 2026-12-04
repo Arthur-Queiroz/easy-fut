@@ -54,3 +54,34 @@ func (s *Server) handleMemberProfile(w http.ResponseWriter, r *http.Request) {
 		Stats: stats, Achievements: unlocked,
 	})
 }
+
+// activePlayer contém somente dados públicos dos mensalistas ativos para a aba
+// Jogadores (sem contato nem dados financeiros).
+type activePlayer struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	AvatarColor string    `json:"avatar_color"`
+	AvatarURL   string    `json:"avatar_url,omitempty"`
+	Role        string    `json:"role"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+func (s *Server) handleListActivePlayers(w http.ResponseWriter, r *http.Request) {
+	users, err := s.store.ActiveUsers(r.Context())
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	players := make([]activePlayer, 0, len(users))
+	for _, u := range users {
+		players = append(players, activePlayer{
+			ID:          u.ID,
+			Name:        u.Name,
+			AvatarColor: u.AvatarColor,
+			AvatarURL:   u.AvatarURL,
+			Role:        u.Role,
+			CreatedAt:   u.CreatedAt,
+		})
+	}
+	writeJSON(w, http.StatusOK, players)
+}

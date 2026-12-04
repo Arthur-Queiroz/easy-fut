@@ -17,6 +17,7 @@ const items = [
   { name: 'history', label: 'Histórico', to: '/historico', icon: 'clock' },
   { name: 'ranking', label: 'Ranking', to: '/ranking', icon: 'trophy' },
   { name: 'achievements', label: 'Conquistas', to: '/conquistas', icon: 'medal' },
+  { name: 'players', label: 'Jogadores', to: '/jogadores', icon: 'users' },
 ]
 
 function isActive(name: string): boolean {
