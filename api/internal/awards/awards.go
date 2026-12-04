@@ -166,9 +166,6 @@ func BuildPrompt(in PromptInput) string {
 	if dateLabel != "" {
 		fmt.Fprintf(&b, "Data da partida: %s.\n", dateLabel)
 	}
-	if strings.TrimSpace(in.Venue) != "" {
-		fmt.Fprintf(&b, "Local: %s.\n", strings.TrimSpace(in.Venue))
-	}
 	fmt.Fprintf(&b, "Estilo visual: %s.\n", theme.Style)
 
 	if len(names) > 1 {

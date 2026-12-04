@@ -86,6 +86,9 @@ func TestBuildPrompt(t *testing.T) {
 				t.Errorf("prompt não contém %q:\n%s", want, p)
 			}
 		}
+		if strings.Contains(p, "Arena Fut") {
+			t.Errorf("prompt não deveria incluir o local da partida:\n%s", p)
+		}
 	})
 
 	t.Run("perna de pau sem avatar tem tom bem-humorado", func(t *testing.T) {
