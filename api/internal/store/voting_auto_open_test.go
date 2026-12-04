@@ -76,7 +76,7 @@ func TestOpenExpiredVotingOpensFinishedMatches(t *testing.T) {
 	// Já finalizada: intocada.
 	finished := votingTestMatch(t, s, "finished", "2026-10-17", "10:00")
 
-	ids, err := s.OpenExpiredVoting(ctx, 0, 2)
+	ids, err := s.OpenExpiredVoting(ctx, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,8 +99,8 @@ func TestOpenExpiredVotingOpensFinishedMatches(t *testing.T) {
 		if closes == nil {
 			t.Fatalf("voting_closes_at não preenchido")
 		}
-		// Fim da partida = 2026-10-17 10:00 -03 → 13:00 UTC; +2 dias.
-		want := time.Date(2026, 10, 19, 13, 0, 0, 0, time.UTC)
+		// Partida em 2026-10-17 (sábado) → encerra na segunda 2026-10-19 às 12:00 -03 (15:00 UTC).
+		want := time.Date(2026, 10, 19, 15, 0, 0, 0, time.UTC)
 		if !closes.Equal(want) {
 			t.Errorf("voting_closes_at = %v, queria %v", closes.UTC(), want)
 		}
@@ -116,7 +116,7 @@ func TestOpenExpiredVotingRespectsDelay(t *testing.T) {
 		time.Now().Format("2006-01-02"), "23:59")
 
 	// Idem, mas com data futura relativa ao delay: não abre.
-	ids, err := s.OpenExpiredVoting(ctx, 120, 2)
+	ids, err := s.OpenExpiredVoting(ctx, 120)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestOpenExpiredVotingRespectsDelay(t *testing.T) {
 	// Com delay 0, a partida do mesmo dia abre (fim 23:59 do dia anterior
 	// depende do relógio; o teste aceita abrir ou não, o que importa é que
 	// não panic e que com delay grande fechado acima).
-	if _, err := s.OpenExpiredVoting(ctx, 0, 2); err != nil {
+	if _, err := s.OpenExpiredVoting(ctx, 0); err != nil {
 		t.Fatal(err)
 	}
 }

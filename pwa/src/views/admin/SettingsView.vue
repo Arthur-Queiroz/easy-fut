@@ -159,11 +159,13 @@ async function save() {
       <Card class="px-5 py-[18px]">
         <SectionLabel>Votação e convites</SectionLabel>
         <div class="mt-3 grid gap-4 sm:grid-cols-2">
-          <label class="flex flex-col gap-1.5">
-            <span class="text-[13px] font-semibold text-ink2">Dias de votação após a partida</span>
-            <input v-model="settings.voting_close_days" type="number" min="1" class="field" />
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[13px] font-semibold text-ink2">Encerramento da votação</span>
+            <p class="rounded-[11px] border border-border bg-surface2/60 px-3.5 py-2.5 text-sm font-medium text-ink">
+              Segunda-feira às 12h (Brasília)
+            </p>
             <span class="text-[11.5px] text-ink3">O resultado só aparece depois do encerramento.</span>
-          </label>
+          </div>
           <label class="flex flex-col gap-1.5">
             <span class="text-[13px] font-semibold text-ink2">Validade padrão do convite (dias)</span>
             <input v-model="settings.invite_valid_days" type="number" min="1" class="field" />

@@ -62,9 +62,10 @@ Estados (`matches.status`):
 - Sorteio só depois do fechamento: embaralha os confirmados e distribui em
   round-robin (diferença máxima de um jogador). Também há escalação manual,
   em que cada confirmado aparece exatamente uma vez, e presets de times.
-- Encerrar a partida abre a votação por `voting_close_days` dias (padrão 2).
-  Na abertura automática, o prazo conta a partir do fim previsto da partida
-  (`match_date + end_time`, horário de São Paulo).
+- Encerrar a partida abre a votação até a **próxima segunda-feira às 12h**
+  (horário de São Paulo), via `matches.NextMondayNoon`. Na abertura
+  automática, a referência é o fim previsto da partida (`match_date + end_time`,
+  horário de São Paulo); no encerramento manual pelo admin, o horário atual.
 - A "próxima partida" da tela inicial prioriza uma partida em `voting`.
 
 ### Partidas recorrentes (FUT-004)

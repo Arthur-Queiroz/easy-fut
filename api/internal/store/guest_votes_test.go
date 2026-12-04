@@ -155,7 +155,7 @@ func TestScheduleMissingGuestVoteLinksAfterAutoOpen(t *testing.T) {
 	if _, err := s.pool.Exec(ctx, `update matches set match_date = current_date - 1 where id = $1`, m.ID); err != nil {
 		t.Fatal(err)
 	}
-	opened, err := s.OpenExpiredVoting(ctx, 0, 2)
+	opened, err := s.OpenExpiredVoting(ctx, 0)
 	if err != nil || len(opened) != 1 {
 		t.Fatalf("abrir votação: %v, %v", opened, err)
 	}

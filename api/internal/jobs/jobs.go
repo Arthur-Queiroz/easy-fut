@@ -106,15 +106,14 @@ func (r *Runner) closeExpiredVoting() {
 }
 
 // openUnopenedVoting (FUT-001): abre a votação de partidas que já acabaram e
-// dependiam de clique manual do admin. O delay e a duração vêm de settings —
-// voting_open_delay_min (default 0, abre no próprio tick pós-fim) e
-// voting_close_days (default 2, condição já documentada na spec).
+// dependiam de clique manual do admin. O delay vem de settings
+// (voting_open_delay_min, default 0) e o prazo de encerramento é sempre a
+// próxima segunda-feira às 12h (horário de São Paulo).
 func (r *Runner) openUnopenedVoting() {
 	ctx := context.Background()
 	delayMin := r.store.SettingInt(ctx, "voting_open_delay_min", 0)
-	days := r.store.SettingInt(ctx, "voting_close_days", 2)
 
-	ids, err := r.store.OpenExpiredVoting(ctx, delayMin, days)
+	ids, err := r.store.OpenExpiredVoting(ctx, delayMin)
 	if err != nil {
 		log.Printf("job abrir votação: %v", err)
 		return
