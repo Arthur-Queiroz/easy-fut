@@ -243,7 +243,7 @@ async function shareCard(item: MatchAwardImage) {
           class="flex aspect-[3/4] w-full flex-col items-center justify-center gap-1.5 bg-dangerBg/40 px-3 text-center"
         >
           <span class="text-[12.5px] font-semibold text-danger">Falha ao gerar</span>
-          <span v-if="auth.isAdmin && item.error" class="line-clamp-3 text-[11px] text-ink3">{{ item.error }}</span>
+          <span v-if="auth.isAdmin && item.error" class="line-clamp-3 w-full break-words text-[11px] text-ink3">{{ item.error }}</span>
         </div>
 
         <div class="flex flex-1 flex-col gap-1.5 p-2.5">
@@ -261,7 +261,7 @@ async function shareCard(item: MatchAwardImage) {
 
           <div v-if="auth.isAdmin && whatsappLabel(item.whatsapp_status)" class="mt-0.5">
             <Badge :tone="whatsappTone(item.whatsapp_status)">{{ whatsappLabel(item.whatsapp_status) }}</Badge>
-            <p v-if="item.whatsapp_status === 'failed' && item.whatsapp_error" class="mt-1 line-clamp-2 text-[10.5px] text-danger">
+            <p v-if="item.whatsapp_status === 'failed' && item.whatsapp_error" class="mt-1 line-clamp-2 break-words text-[10.5px] text-danger">
               {{ item.whatsapp_error }}
             </p>
           </div>

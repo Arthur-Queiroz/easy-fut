@@ -87,7 +87,7 @@ func TestEvolutionSenderSendMedia(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Errorf("decode body: %v", err)
 		}
-		if body["number"] != "120363123456789012@g.us" || body["mediatype"] != "image" || body["mimetype"] != "image/png" || body["media"] != "AQID" || body["caption"] != "MVP" || body["filename"] != "mvp.png" {
+		if body["number"] != "120363123456789012@g.us" || body["type"] != "image" || body["mimetype"] != "image/png" || body["url"] != "AQID" || body["caption"] != "MVP" || body["filename"] != "mvp.png" {
 			t.Errorf("body inesperado: %v", body)
 		}
 		_, _ = w.Write([]byte(`{"Id":"MEDIA456"}`))
