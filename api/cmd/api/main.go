@@ -13,6 +13,7 @@ import (
 	"futdarapaziada/api/internal/api"
 	"futdarapaziada/api/internal/auth"
 	"futdarapaziada/api/internal/config"
+	"futdarapaziada/api/internal/gemini"
 	"futdarapaziada/api/internal/jobs"
 	"futdarapaziada/api/internal/notify"
 	"futdarapaziada/api/internal/push"
@@ -50,6 +51,13 @@ func main() {
 	if !cfg.DisableJobs {
 		runner := jobs.New(st, sender, cfg.AppURL)
 		runner.ConfigurePush(push.New(cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey, cfg.VAPIDSubject), cfg.MatchReminderHours)
+		geminiClient := gemini.NewClient(cfg.GeminiAPIKey, cfg.GeminiImageModel)
+		if geminiClient.Enabled() {
+			log.Printf("Cards comemorativos via Gemini (%s)", geminiClient.ModelName())
+		} else {
+			log.Println("GEMINI_API_KEY não definida; geração de cards comemorativos desativada")
+		}
+		runner.ConfigureAwards(geminiClient, cfg.MediaDir)
 		runner.Start()
 		defer runner.Stop()
 	} else {

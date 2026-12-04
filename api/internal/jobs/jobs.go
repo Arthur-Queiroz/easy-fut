@@ -10,6 +10,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
+	"futdarapaziada/api/internal/gemini"
 	"futdarapaziada/api/internal/matches"
 	"futdarapaziada/api/internal/notify"
 	"futdarapaziada/api/internal/push"
@@ -17,12 +18,15 @@ import (
 )
 
 type Runner struct {
-	store        *store.Store
-	sender       notify.Sender
-	cron         *cron.Cron
-	push         *push.Client
-	reminderLead time.Duration
-	appURL       string
+	store          *store.Store
+	sender         notify.Sender
+	cron           *cron.Cron
+	push           *push.Client
+	reminderLead   time.Duration
+	appURL         string
+	gemini         gemini.Generator
+	mediaDir       string
+	awardSendDelay time.Duration
 }
 
 func New(st *store.Store, sender notify.Sender, appURL string) *Runner {
@@ -43,6 +47,7 @@ func (r *Runner) Start() {
 	}
 	mustAdd("* * * * *", r.closeExpiredConfirmations) // a cada minuto
 	mustAdd("* * * * *", r.expireGuestBookings)
+	mustAdd("* * * * *", r.processAwardImages)
 	mustAdd("*/10 * * * *", r.closeExpiredVoting)
 	mustAdd("*/10 * * * *", r.openUnopenedVoting)     // FUT-001
 	mustAdd("15 0 * * *", r.markOverdueAndInactivate) // diário, 00h15
@@ -93,6 +98,7 @@ func (r *Runner) closeExpiredVoting() {
 					matches.WinnerAnnouncement(matches.Category(res.Category), winner.Name))
 			}
 		}
+		r.enqueueMatchAwards(ctx, id)
 	}
 	if len(ids) > 0 {
 		r.store.SyncAchievementsAndLog(ctx)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"futdarapaziada/api/internal/awards"
 	"futdarapaziada/api/internal/billing"
 	"futdarapaziada/api/internal/guests"
 	"futdarapaziada/api/internal/matches"
@@ -78,6 +79,13 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, guests.ErrInvalidMessageKind):
 		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, awards.ErrInvalidGroupJID), errors.Is(err, awards.ErrPromptExtraTooLong):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, awards.ErrMatchNotFinished), errors.Is(err, awards.ErrNoVoteWinners),
+		errors.Is(err, awards.ErrAwardNotReady), errors.Is(err, awards.ErrWhatsAppGroupUnset):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, awards.ErrGeminiNotConfigured):
+		writeError(w, http.StatusServiceUnavailable, err.Error())
 	default:
 		log.Printf("erro interno: %v", err)
 		writeError(w, http.StatusInternalServerError, "erro interno")

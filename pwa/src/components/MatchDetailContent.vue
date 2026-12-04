@@ -17,6 +17,7 @@ import Avatar from './ui/Avatar.vue'
 import Badge from './ui/Badge.vue'
 import Card from './ui/Card.vue'
 import SectionLabel from './ui/SectionLabel.vue'
+import MatchAwardCards from './MatchAwardCards.vue'
 import MatchGoals from './MatchGoals.vue'
 import MatchMediaViewer from './MatchMediaViewer.vue'
 import MatchScores from './MatchScores.vue'
@@ -313,6 +314,8 @@ const submitLabel = computed(() => {
           </template>
           <p v-else class="text-sm text-ink3">Sem votos nesta categoria.</p>
         </Card>
+
+        <MatchAwardCards :match-id="matchId" class="lg:col-span-2" />
       </template>
 
       <!-- Votação aberta: cédula com as 5 categorias -->

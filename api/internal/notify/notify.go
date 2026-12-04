@@ -12,9 +12,19 @@ type Sender interface {
 	Send(phone, message string) (providerMessageID string, err error)
 }
 
+// MediaSender envia uma imagem (base64) com legenda para um número ou grupo (@g.us).
+type MediaSender interface {
+	SendMedia(recipient, mediaBase64, mimeType, filename, caption string) (providerMessageID string, err error)
+}
+
 type LogSender struct{}
 
 func (LogSender) Send(phone, message string) (string, error) {
 	log.Printf("[whatsapp stub] para %s: %s", phone, message)
+	return "log-only", nil
+}
+
+func (LogSender) SendMedia(recipient, _ string, mimeType, filename, caption string) (string, error) {
+	log.Printf("[whatsapp stub media] para %s (%s, %s): %s", recipient, mimeType, filename, caption)
 	return "log-only", nil
 }

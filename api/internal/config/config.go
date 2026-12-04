@@ -33,6 +33,10 @@ type Config struct {
 	EvolutionAPIURL string
 	EvolutionAPIKey string
 
+	// Gemini (geração de cards comemorativos). Sem API key o recurso fica desativado.
+	GeminiAPIKey     string
+	GeminiImageModel string
+
 	// Usados só na primeira execução, quando o banco não tem nenhum usuário.
 	SeedAdminName     string
 	SeedAdminEmail    string
@@ -58,6 +62,8 @@ func Load() Config {
 		AppURL:                   getenv("APP_URL", "http://localhost:5173"),
 		EvolutionAPIURL:          os.Getenv("EVOLUTION_API_URL"),
 		EvolutionAPIKey:          os.Getenv("EVOLUTION_API_KEY"),
+		GeminiAPIKey:             os.Getenv("GEMINI_API_KEY"),
+		GeminiImageModel:         getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"),
 		SeedAdminName:            getenv("SEED_ADMIN_NAME", "Administrador"),
 		SeedAdminEmail:           getenv("SEED_ADMIN_EMAIL", "admin@futdarapaziada.local"),
 		SeedAdminPassword:        os.Getenv("SEED_ADMIN_PASSWORD"),

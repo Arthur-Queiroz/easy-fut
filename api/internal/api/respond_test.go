@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"futdarapaziada/api/internal/awards"
 	"futdarapaziada/api/internal/billing"
 	"futdarapaziada/api/internal/guests"
 	"futdarapaziada/api/internal/matches"
@@ -123,5 +124,31 @@ func TestWriteStoreErrorBillingContract(t *testing.T) {
 	}
 	if rec.Code != http.StatusBadRequest || body.Error != billing.ErrInvalidFeeRate.Error() {
 		t.Errorf("ErrInvalidFeeRate: %d %q, want 400 com a mensagem do domínio", rec.Code, body.Error)
+	}
+}
+
+func TestWriteStoreErrorAwardsContract(t *testing.T) {
+	cases := []struct {
+		err    error
+		status int
+	}{
+		{awards.ErrInvalidGroupJID, http.StatusBadRequest},
+		{awards.ErrPromptExtraTooLong, http.StatusBadRequest},
+		{awards.ErrMatchNotFinished, http.StatusConflict},
+		{awards.ErrNoVoteWinners, http.StatusConflict},
+		{awards.ErrAwardNotReady, http.StatusConflict},
+		{awards.ErrWhatsAppGroupUnset, http.StatusConflict},
+		{awards.ErrGeminiNotConfigured, http.StatusServiceUnavailable},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		writeStoreError(rec, tc.err)
+		var body apiError
+		if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != tc.status || body.Error != tc.err.Error() {
+			t.Errorf("%v: %d %q, want %d com a mensagem do domínio", tc.err, rec.Code, body.Error, tc.status)
+		}
 	}
 }

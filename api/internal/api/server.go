@@ -83,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/charges/me", s.handleMyCharges)
 			r.Post("/charges/{id}/pix", s.handleCreatePixCharge)
 			r.Get("/media/files/{matchId}/{filename}", s.handleServeMedia)
+			r.Get("/awards/files/{matchId}/{filename}", s.handleServeAwardImage)
 		})
 
 		// Autenticado e ativo — operações do dia a dia
@@ -103,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/me/achievements/seen", s.handleAchievementsSeen)
 			r.Get("/matches/{id}/goals", s.handleListGoals)
 			r.Get("/matches/{id}/scores", s.handleMatchScores)
+			r.Get("/matches/{id}/awards", s.handleListMatchAwards)
 			r.Get("/rankings", s.handleRankings)
 			r.Get("/matches/{id}/media", s.handleListMedia)
 			r.Post("/matches/{id}/media", s.handleUploadMedia)
@@ -150,6 +152,9 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/matches/{id}/draw-teams", s.handleDrawTeams)
 			r.Post("/matches/{id}/finish", s.handleFinishMatch)
 			r.Post("/matches/{id}/close-voting", s.handleCloseVoting)
+			r.Post("/admin/matches/{id}/awards/generate", s.handleGenerateMatchAwards)
+			r.Post("/admin/matches/{id}/awards/send-whatsapp", s.handleSendAllAwardsWhatsApp)
+			r.Post("/admin/matches/{id}/awards/{category}/send-whatsapp", s.handleSendAwardWhatsApp)
 
 			r.Get("/admin/team-presets", s.handleListTeamPresets)
 			r.Post("/admin/team-presets", s.handleCreateTeamPreset)

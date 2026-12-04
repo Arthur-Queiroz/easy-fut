@@ -225,6 +225,35 @@ export interface Winner {
   votes: number
 }
 
+export type AwardImageStatus = 'pending' | 'generating' | 'ready' | 'failed'
+export type AwardWhatsAppStatus = 'pending' | 'sent' | 'failed' | 'skipped'
+
+export interface AwardImageWinner {
+  user_id: string
+  name: string
+  votes: number
+  has_avatar: boolean
+}
+
+export interface MatchAwardImage {
+  id: string
+  match_id: string
+  category: VoteCategory
+  winners: AwardImageWinner[]
+  status: AwardImageStatus
+  image_url: string
+  mime_type: string
+  model: string
+  attempts: number
+  error?: string
+  whatsapp_status: AwardWhatsAppStatus
+  whatsapp_sent_at?: string
+  whatsapp_message_id?: string
+  whatsapp_error?: string
+  created_at: string
+  updated_at: string
+}
+
 export interface Media {
   id: string
   match_id: string
