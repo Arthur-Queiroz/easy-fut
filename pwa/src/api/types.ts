@@ -41,6 +41,15 @@ export interface RecentScore {
   score: number
 }
 
+export interface ActivePlayer {
+  id: string
+  name: string
+  avatar_color: string
+  avatar_url?: string
+  role: 'admin' | 'player'
+  created_at: string
+}
+
 export interface MemberProfile {
   id: string
   name: string

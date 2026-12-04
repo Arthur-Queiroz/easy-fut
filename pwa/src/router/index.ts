@@ -25,6 +25,7 @@ export const router = createRouter({
     { path: '/historico/:matchId', name: 'match-detail', component: () => import('../views/app/MatchDetailView.vue') },
     { path: '/ranking', name: 'ranking', component: () => import('../views/app/RankingView.vue') },
     { path: '/conquistas', name: 'achievements', component: () => import('../views/app/AchievementsView.vue') },
+    { path: '/jogadores', name: 'players', component: () => import('../views/app/PlayersView.vue') },
     { path: '/perfil', name: 'profile', component: () => import('../views/app/ProfileView.vue') },
 
     // Painel administrativo

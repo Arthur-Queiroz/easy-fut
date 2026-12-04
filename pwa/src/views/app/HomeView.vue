@@ -232,6 +232,10 @@ const activityIcon = (kind: string) => {
           <div class="flex items-center justify-between gap-2 lg:border-b lg:border-border lg:pb-4">
             <SectionLabel class="lg:text-xs">Sua temporada</SectionLabel>
             <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+              <router-link to="/jogadores" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="home-players-link">
+                <NavIcon name="users" :size="14" />
+                Jogadores
+              </router-link>
               <router-link to="/conquistas" class="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline" data-test="home-achievements-link">
                 <NavIcon name="medal" :size="14" />
                 Ver conquistas
