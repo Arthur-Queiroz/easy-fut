@@ -36,14 +36,15 @@ func (s EvolutionSender) Send(phone, message string) (string, error) {
 
 // SendMedia envia uma imagem em base64 (com legenda) via POST /send/media.
 // recipient pode ser um número normalizado ou um JID de grupo (ex.: 120363...@g.us).
+// No Evolution Go o campo "url" aceita URL HTTP ou base64 puro, e "type" define o tipo.
 func (s EvolutionSender) SendMedia(recipient, mediaBase64, mimeType, filename, caption string) (string, error) {
 	return s.postJSON("/send/media", map[string]string{
-		"number":    recipient,
-		"mediatype": "image",
-		"mimetype":  mimeType,
-		"media":     mediaBase64,
-		"caption":   caption,
-		"filename":  filename,
+		"number":   recipient,
+		"type":     "image",
+		"url":      mediaBase64,
+		"mimetype": mimeType,
+		"caption":  caption,
+		"filename": filename,
 	})
 }
 
