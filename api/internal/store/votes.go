@@ -273,8 +273,10 @@ func (s *Store) VoteTallyByMatch(ctx context.Context, matchID string) ([]VoteTal
 		select cats.category, c.candidate_id, u.name, u.avatar_color, u.avatar_url, c.votes
 		from (
 			select 'top_scorer' as category, 1 as ord
-			union all select 'worst_player', 2
-			union all select 'best_goal', 3
+			union all select 'best_defender', 2
+			union all select 'best_passer', 3
+			union all select 'worst_player', 4
+			union all select 'best_goal', 5
 		) cats
 		cross join lateral (
 			select v.candidate_id, count(*) as votes
