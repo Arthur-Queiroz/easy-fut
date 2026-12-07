@@ -54,9 +54,11 @@ func TestVoteTallyByMatchFull(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// top_scorer: candA 2 votos; worst_player: candB 1; best_goal: candA 1
+	// top_scorer: candA 2 votos; best_defender: candB 2; best_passer: candA 1; worst_player: candB 1; best_goal: candA 1
 	for _, v := range []struct{ voter, cat, cand string }{
 		{voterA, "top_scorer", candA}, {voterB, "top_scorer", candA},
+		{voterA, "best_defender", candB}, {voterB, "best_defender", candB},
+		{voterA, "best_passer", candA},
 		{voterA, "worst_player", candB}, {voterA, "best_goal", candA},
 	} {
 		if err := s.CastVote(ctx, matchID, v.voter, v.cat, v.cand, nil); err != nil {
@@ -68,16 +70,19 @@ func TestVoteTallyByMatchFull(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 3 linhas (uma por candidato com ≥1 voto em cada categoria agregada):
-	// candA (top_scorer 2 + best_goal 1 → 2 linhas), candB (worst_player → 1 linha)
-	if len(tally) != 3 {
-		t.Fatalf("tally = %d linhas, queria 3 (candA ts + candA bg + candB wp)", len(tally))
+	// 5 linhas (uma por candidato com ≥1 voto em cada uma das 5 categorias)
+	if len(tally) != 5 {
+		t.Fatalf("tally = %d linhas, queria 5 (todas as 5 categorias)", len(tally))
 	}
 	counts := map[string]int{}
 	for _, row := range tally {
 		counts[row.Category+"|"+row.CandidateID] = row.Votes
 	}
-	if counts["top_scorer|"+candA] != 2 || counts["worst_player|"+candB] != 1 || counts["best_goal|"+candA] != 1 {
+	if counts["top_scorer|"+candA] != 2 ||
+		counts["best_defender|"+candB] != 2 ||
+		counts["best_passer|"+candA] != 1 ||
+		counts["worst_player|"+candB] != 1 ||
+		counts["best_goal|"+candA] != 1 {
 		t.Fatalf("tally incorreto: %v", counts)
 	}
 }
