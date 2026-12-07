@@ -65,7 +65,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, matches.ErrNotParticipant):
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, matches.ErrVotingClosed), errors.Is(err, matches.ErrDuplicateVote), errors.Is(err, matches.ErrVoteLimit),
-		errors.Is(err, matches.ErrGoalsNotEditable):
+		errors.Is(err, matches.ErrGoalsNotEditable), errors.Is(err, matches.ErrParticipantsLocked),
+		errors.Is(err, matches.ErrParticipantHasGoals):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, guests.ErrSoldOut), errors.Is(err, guests.ErrSaleClosed),
 		errors.Is(err, guests.ErrPhoneAlreadyBooked), errors.Is(err, guests.ErrInvalidTransition),

@@ -23,6 +23,7 @@ import MatchMediaViewer from './MatchMediaViewer.vue'
 import MatchScores from './MatchScores.vue'
 import VoteBallot from './VoteBallot.vue'
 import MemberProfileModal from './MemberProfileModal.vue'
+import ManageParticipantsModal from './admin/ManageParticipantsModal.vue'
 
 const props = defineProps<{ matchId: string }>()
 
@@ -35,6 +36,7 @@ const uploading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const viewerIndex = ref<number | null>(null)
 const profilePerson = ref<ProfilePreviewPerson | null>(null)
+const manageParticipantsOpen = ref(false)
 
 // Categorias da cédula: vêm de /vote-categories (lista estática até chegar).
 const categories = useVoteCategories()
@@ -176,6 +178,9 @@ function openProfile(person: ProfilePreviewPerson) {
 }
 const votingOpen = computed(() => match.value?.status === 'voting')
 const finished = computed(() => match.value?.status === 'finished')
+const canManageParticipants = computed(
+  () => auth.isAdmin && !!match.value && ['open', 'closed', 'teams_drawn', 'voting'].includes(match.value.status),
+)
 const showGoals = computed(() => votingOpen.value || finished.value)
 const canVote = computed(() => votingOpen.value && detail.value?.is_participant)
 
@@ -373,9 +378,20 @@ const submitLabel = computed(() => {
 
       <!-- Participantes -->
       <Card class="p-4">
-        <div class="mb-[11px] flex items-center justify-between">
-          <SectionLabel>Participantes</SectionLabel>
-          <span class="font-condensed text-[15px] font-bold text-brand">{{ participants.length }}</span>
+        <div class="mb-[11px] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <SectionLabel>Participantes</SectionLabel>
+            <span class="font-condensed text-[15px] font-bold text-brand">{{ participants.length }}</span>
+          </div>
+          <button
+            v-if="canManageParticipants"
+            type="button"
+            data-test="manage-participants-btn"
+            class="text-[12.5px] font-semibold text-brand hover:underline"
+            @click="manageParticipantsOpen = true"
+          >
+            Gerenciar
+          </button>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button v-for="player in participants" :key="player.user_id" type="button" :aria-label="`Ver perfil de ${player.name}`" class="flex min-w-0 items-center gap-2 rounded-lg text-left hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand" @click="openProfile(player)">
@@ -451,6 +467,15 @@ const submitLabel = computed(() => {
     </div>
     <MatchMediaViewer v-if="viewerIndex !== null && detail.media.length" :media="detail.media" :initial-index="viewerIndex" @close="viewerIndex = null" />
     <MemberProfileModal :person="profilePerson" @close="profilePerson = null" />
+    <ManageParticipantsModal
+      v-if="match && canManageParticipants"
+      :open="manageParticipantsOpen"
+      :match-id="matchId"
+      :match-status="match.status"
+      :participants="participants"
+      @close="manageParticipantsOpen = false"
+      @changed="load"
+    />
   </div>
   <div v-else class="flex h-full items-center justify-center text-sm text-ink3">
     Carregando…

@@ -153,6 +153,8 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/matches/{id}/draw-teams", s.handleDrawTeams)
 			r.Post("/matches/{id}/finish", s.handleFinishMatch)
 			r.Post("/matches/{id}/close-voting", s.handleCloseVoting)
+			r.Post("/admin/matches/{id}/participants", s.handleAdminAddParticipant)
+			r.Delete("/admin/matches/{id}/participants/{userId}", s.handleAdminRemoveParticipant)
 			r.Post("/admin/matches/{id}/awards/generate", s.handleGenerateMatchAwards)
 			r.Post("/admin/matches/{id}/awards/send-whatsapp", s.handleSendAllAwardsWhatsApp)
 			r.Post("/admin/matches/{id}/awards/{category}/send-whatsapp", s.handleSendAwardWhatsApp)

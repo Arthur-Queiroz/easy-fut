@@ -60,7 +60,12 @@ Estados (`matches.status`):
 - Ao criar a partida, todos os membros ativos recebem uma confirmação
   `no_response`. Avulsos entram na presença (`going`) só ao pagar a vaga.
 - Confirmação só é aceita com a partida `open`; o cron fecha as vencidas a
-  cada minuto.
+  cada minuto. O admin pode adicionar (`POST /admin/matches/{id}/participants`)
+  ou remover (`DELETE /admin/matches/{id}/participants/{userId}`) participantes
+  enquanto a partida não estiver `finished` nem `cancelled` (inclusive durante
+  `voting`); ao remover, limpa a vaga em times sorteados e os votos dados ou
+  recebidos por aquele jogador na partida (bloqueia com `409` se houver gol ou
+  assistência já lançado para ele).
 - Sorteio só depois do fechamento: embaralha os confirmados e distribui em
   round-robin (diferença máxima de um jogador). Também há escalação manual,
   em que cada confirmado aparece exatamente uma vez, e presets de times.
