@@ -99,7 +99,7 @@ func (s *Store) AdminRemoveParticipant(ctx context.Context, matchID, userID stri
 	}
 
 	if _, err := tx.Exec(ctx, `
-		delete from team_members
+		delete from match_team_members
 		where user_id = $2
 		  and team_id in (select id from match_teams where match_id = $1)`, matchID, userID); err != nil {
 		return User{}, 0, err
