@@ -30,6 +30,8 @@ func TestWriteStoreErrorVotingContract(t *testing.T) {
 		{matches.ErrIncompleteBallot, http.StatusBadRequest},
 		{matches.IncompleteBallotError(matches.BestPasser), http.StatusBadRequest},
 		{matches.ErrGoalsNotEditable, http.StatusConflict},
+		{matches.ErrParticipantsLocked, http.StatusConflict},
+		{matches.ErrParticipantHasGoals, http.StatusConflict},
 		{matches.ErrGoalScorer, http.StatusBadRequest},
 		{matches.ErrGoalAssist, http.StatusBadRequest},
 		{matches.ErrGoalAssistIsSelf, http.StatusBadRequest},
