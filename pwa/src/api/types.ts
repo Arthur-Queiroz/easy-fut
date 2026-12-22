@@ -235,7 +235,7 @@ export interface Winner {
 }
 
 export type AwardImageStatus = 'pending' | 'generating' | 'ready' | 'failed'
-export type AwardWhatsAppStatus = 'pending' | 'sent' | 'failed' | 'skipped'
+export type AwardWhatsAppStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'skipped'
 
 export interface AwardImageWinner {
   user_id: string

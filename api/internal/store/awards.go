@@ -246,6 +246,36 @@ func (s *Store) MarkAwardImageFailed(ctx context.Context, id, errMsg string, max
 	return err
 }
 
+// ClaimNextPendingWhatsAppAwardImage reserva de forma atômica o próximo card
+// pronto aguardando envio no WhatsApp, mudando whatsapp_status para 'sending'
+// antes da chamada externa ao Evolution Go (evita envios duplicados entre ticks
+// sobrepostos do cron ou containers simultâneos em rolling deploy).
+func (s *Store) ClaimNextPendingWhatsAppAwardImage(ctx context.Context) (MatchAwardImage, bool, error) {
+	a, err := scanAwardImage(s.pool.QueryRow(ctx, `
+		with next_wa as (
+			select id
+			from match_award_images
+			where status = 'ready' and whatsapp_status = 'pending'
+			order by match_id asc, `+awardCategoryOrderSQL+`
+			limit 1
+			for update skip locked
+		)
+		update match_award_images m
+		set whatsapp_status = 'sending',
+		    whatsapp_error = '',
+		    updated_at = now()
+		from next_wa
+		where m.id = next_wa.id
+		returning `+prefixedAwardColumns("m")))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return MatchAwardImage{}, false, nil
+	}
+	if err != nil {
+		return MatchAwardImage{}, false, err
+	}
+	return a, true, nil
+}
+
 func (s *Store) PendingWhatsAppAwardImages(ctx context.Context) ([]MatchAwardImage, error) {
 	rows, err := s.pool.Query(ctx, `
 		select `+awardImageColumns+`

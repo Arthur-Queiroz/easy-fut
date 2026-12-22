@@ -19,6 +19,7 @@ const (
 	StatusFailed     = "failed"
 
 	WhatsAppPending = "pending"
+	WhatsAppSending = "sending"
 	WhatsAppSent    = "sent"
 	WhatsAppFailed  = "failed"
 	WhatsAppSkipped = "skipped"

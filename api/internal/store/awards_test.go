@@ -103,6 +103,14 @@ func TestAwardImagesLifecycle(t *testing.T) {
 	if err != nil || len(waPending) != 1 || waPending[0].ID != claimed.ID {
 		t.Fatalf("PendingWhatsAppAwardImages inesperado: %+v err=%v", waPending, err)
 	}
+	// Claim atômico reserva uma única vez (segunda reserva não retorna o mesmo card).
+	waClaimed, ok, err := st.ClaimNextPendingWhatsAppAwardImage(ctx)
+	if err != nil || !ok || waClaimed.ID != claimed.ID || waClaimed.WhatsAppStatus != awards.WhatsAppSending {
+		t.Fatalf("ClaimNextPendingWhatsAppAwardImage: ok=%v item=%+v err=%v", ok, waClaimed, err)
+	}
+	if _, ok2, err := st.ClaimNextPendingWhatsAppAwardImage(ctx); err != nil || ok2 {
+		t.Fatalf("segunda reserva deveria vir vazia: ok=%v err=%v", ok2, err)
+	}
 	if err := st.MarkAwardWhatsAppSent(ctx, claimed.ID, "MSG-999"); err != nil {
 		t.Fatal(err)
 	}
