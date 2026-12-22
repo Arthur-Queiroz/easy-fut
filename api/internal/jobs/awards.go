@@ -39,6 +39,11 @@ func (r *Runner) enqueueMatchAwards(ctx context.Context, matchID string) {
 }
 
 func (r *Runner) processAwardImages() {
+	if !r.awardRunning.CompareAndSwap(false, true) {
+		return
+	}
+	defer r.awardRunning.Store(false)
+
 	ctx := context.Background()
 	r.generatePendingAwards(ctx)
 	r.sendPendingAwardWhatsApps(ctx)
@@ -172,30 +177,29 @@ func (r *Runner) sendPendingAwardWhatsApps(ctx context.Context) {
 	if r.mediaDir == "" {
 		return
 	}
-	pending, err := r.store.PendingWhatsAppAwardImages(ctx)
-	if err != nil {
-		log.Printf("job cards whatsapp: listando pendentes: %v", err)
-		return
-	}
-	if len(pending) == 0 {
-		return
-	}
-
 	mediaSender, ok := r.sender.(notify.MediaSender)
 	if !ok {
 		return
 	}
 
-	groupJID, err := awards.ValidateGroupJID(r.store.SettingString(ctx, "awards_whatsapp_group_jid", ""))
-	if err != nil || groupJID == "" {
-		for _, item := range pending {
-			_ = r.store.MarkAwardWhatsAppFailed(ctx, item.ID, awards.ErrWhatsAppGroupUnset.Error())
-		}
-		return
-	}
-
+	groupJID, groupErr := awards.ValidateGroupJID(r.store.SettingString(ctx, "awards_whatsapp_group_jid", ""))
 	matchCache := make(map[string]store.Match)
-	for i, item := range pending {
+
+	// Até 10 envios por ciclo, sempre reservando atomicamente cada card em
+	// 'sending' antes de chamar o Evolution Go para impedir duplicidade.
+	for i := range 10 {
+		item, claimed, err := r.store.ClaimNextPendingWhatsAppAwardImage(ctx)
+		if err != nil {
+			log.Printf("job cards whatsapp: reservando pendente: %v", err)
+			return
+		}
+		if !claimed {
+			return
+		}
+		if groupErr != nil || groupJID == "" {
+			_ = r.store.MarkAwardWhatsAppFailed(ctx, item.ID, awards.ErrWhatsAppGroupUnset.Error())
+			continue
+		}
 		if i > 0 && r.awardSendDelay > 0 {
 			time.Sleep(r.awardSendDelay)
 		}

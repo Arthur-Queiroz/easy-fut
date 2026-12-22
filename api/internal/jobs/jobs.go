@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -27,6 +28,7 @@ type Runner struct {
 	gemini         gemini.Generator
 	mediaDir       string
 	awardSendDelay time.Duration
+	awardRunning   atomic.Bool
 }
 
 func New(st *store.Store, sender notify.Sender, appURL string) *Runner {

@@ -29,7 +29,7 @@ const hasPending = computed(() =>
     (item) =>
       item.status === 'pending' ||
       item.status === 'generating' ||
-      (item.status === 'ready' && item.whatsapp_status === 'pending'),
+      (item.status === 'ready' && (item.whatsapp_status === 'pending' || item.whatsapp_status === 'sending')),
   ),
 )
 
@@ -131,6 +131,7 @@ function whatsappLabel(status: MatchAwardImage['whatsapp_status']): string {
     case 'sent':
       return 'WhatsApp enviado'
     case 'pending':
+    case 'sending':
       return 'Enviando no WhatsApp…'
     case 'failed':
       return 'Falha no WhatsApp'
@@ -144,6 +145,7 @@ function whatsappTone(status: MatchAwardImage['whatsapp_status']): 'success' | '
     case 'sent':
       return 'success'
     case 'pending':
+    case 'sending':
       return 'info'
     case 'failed':
       return 'danger'
